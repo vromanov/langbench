@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds a program with the unofficial Windows port of Rattle. Run it as root in WSL:
-#   wsl -d Ubuntu-24.04 -u root -- bash ../diskmap/rattle/build.sh diskmap|langbench [LEVEL]
+#   wsl -d Ubuntu-24.04 -u root -- bash ../diskmap/rattle/build.sh diskmap|compare|langbench [LEVEL]
 # The port's compiler is a binary that nobody has reviewed, so it runs with no network, no Windows drives and no
 # home folder. It sees a copy of the sources, and can write only to its output folder.
 set -euo pipefail
@@ -21,6 +21,11 @@ diskmap)
   for_target x86_64-windows "$WORK/job/src/main.rs"
   for_target x86_64-windows "$WORK/job/layout/src/lib.rt"
   ;;
+compare)
+  cp -r "$PROJECT/rattle/compare" "$PROJECT/rattle/pictures" "$WORK/job/"
+  for_target x86_64-windows "$WORK/job/compare/src/main.rt"
+  for_target x86_64-windows "$WORK/job/pictures/src/lib.rt"
+  ;;
 langbench)
   mkdir "$WORK/out/langbench"
   for system in windows linux; do
@@ -39,7 +44,7 @@ langbench)
     done
   done
   ;;
-*) echo "usage: build.sh diskmap|langbench [LEVEL]" >&2; exit 2 ;;
+*) echo "usage: build.sh diskmap|compare|langbench [LEVEL]" >&2; exit 2 ;;
 esac
 
 cat > "$WORK/job/run.sh" <<'EOF'
@@ -57,6 +62,9 @@ build() {
 if [ "$program" = diskmap ]; then
   build x86_64-windows diskmap-rattle.exe layout,windows layout=/job/layout/src/lib.rt,core,std \
     windows=/kit/windows/src/lib.rt,core,std diskmap=/job/src/main.rs,core,std,layout,windows
+elif [ "$program" = compare ]; then
+  build x86_64-windows compare.exe pictures,windows pictures=/job/pictures/src/lib.rt,core,std \
+    windows=/kit/windows/src/lib.rt,core,std compare=/job/compare/src/main.rt,core,std,pictures,windows
 else
   for job in /job/*checked; do
     name=${job##*/} system=${name%-*} end=
