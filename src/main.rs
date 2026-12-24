@@ -72,20 +72,35 @@ fn cut_windows(count: usize, rounds: usize) {
         }
     }
     let cut = start.elapsed().as_micros();
-    let rects = layout::tile(&sizes, 1920, 1080);
+    let mut sums = vec![0u128; count + 1];
+    let mut rects = layout::tile(&sizes, 1920, 1080);
+    layout::tile_with_sums(&sizes, 1920, 1080, &mut sums, &mut rects);
+    let mut points = Vec::new();
+    for _ in 0..rounds {
+        points.push(((numbers.next() % 1920) as u32, (numbers.next() % 1080) as u32));
+    }
     let start = Instant::now();
     let mut found: usize = 0;
-    for _ in 0..rounds {
-        let (x, y) = ((numbers.next() % 1920) as u32, (numbers.next() % 1080) as u32);
+    for &(x, y) in &points {
         if let Some(index) = layout::find(&rects, x, y) {
             found += index;
         }
     }
     let searched = start.elapsed().as_micros();
+    let start = Instant::now();
+    let mut found_down: usize = 0;
+    for &(x, y) in &points {
+        if let Some(index) = layout::find_down(&sums, count, 1920, 1080, x, y) {
+            found_down += index;
+        }
+    }
+    let went_down = start.elapsed().as_micros();
     println!("check {check}");
     println!("found {found}");
     println!("cut_us {cut}");
     println!("find_us {searched}");
+    println!("found_down {found_down}");
+    println!("find_down_us {went_down}");
 }
 
 fn number(word: Option<&String>, default: usize) -> usize {

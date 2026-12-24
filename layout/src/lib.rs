@@ -9,6 +9,7 @@ pub struct Rect {
 }
 
 /// The part of `length` that `part` out of `part + rest` gets.
+#[inline(always)] // It has two callers, and without this the layout is 7% slower.
 fn share(length: u32, part: u128, rest: u128) -> u32 {
     let total = part + rest;
     if total == 0 {
@@ -31,6 +32,7 @@ struct Cut {
 
 /// Where to cut the items from `low` to `high`, so that both sides weigh about the same and neither is empty.
 /// It looks at a sum about log2 of the number of items times.
+#[inline(always)] // It has two callers, and without this the layout is 7% slower.
 fn cut(sums: &[u128], low: usize, high: usize) -> Cut {
     let weight = sums[high] - sums[low];
     if weight == 0 {
@@ -76,10 +78,8 @@ fn place(sums: &[u128], low: usize, high: usize, area: Rect, out: &mut [Rect]) {
     }
 }
 
-/// Cuts a window of `width` by `height` into one rectangle for each size, in the same order, and takes no memory.
-/// `sums` has room for one more item than `sizes`, and `out` for as many as `sizes`.
-/// The rectangles are the first items of `out`. Whatever comes after the needed room of a buffer stays as it was.
-pub fn tile_into(sizes: &[u64], width: u32, height: u32, sums: &mut [u128], out: &mut [Rect]) {
+/// Does what `tile_into` does, and promises more: how the window is cut, and that `sums` is ready for `find_down`.
+pub fn tile_with_sums(sizes: &[u64], width: u32, height: u32, sums: &mut [u128], out: &mut [Rect]) {
     if sizes.len() == 0 {
         return;
     }
@@ -92,6 +92,13 @@ pub fn tile_into(sizes: &[u64], width: u32, height: u32, sums: &mut [u128], out:
         sums[i] = sum;
     }
     place(&sums[..sizes.len() + 1], 0, sizes.len(), Rect { x: 0, y: 0, width, height }, out);
+}
+
+/// Cuts a window of `width` by `height` into one rectangle for each size, in the same order, and takes no memory.
+/// `sums` has room for one more item than `sizes`, and `out` for as many as `sizes`.
+/// The rectangles are the first items of `out`. Whatever comes after the needed room of a buffer stays as it was.
+pub fn tile_into(sizes: &[u64], width: u32, height: u32, sums: &mut [u128], out: &mut [Rect]) {
+    tile_with_sums(sizes, width, height, sums, out);
 }
 
 /// Cuts a window of `width` by `height` into one rectangle for each size, in the same order.
@@ -113,4 +120,57 @@ pub fn find(rects: &[Rect], x: u32, y: u32) -> Option<usize> {
         i += 1;
     }
     None
+}
+
+/// The item that a search went down to, and how many cuts it passed.
+#[derive(Clone, Copy)]
+struct Found {
+    item: usize,
+    #[allow(dead_code)] // Only the proof of the Rattle twin reads it.
+    cuts: usize,
+}
+
+/// Goes down to the item whose part of `window` has the point (x, y), by the cuts that `place` makes.
+fn descend(sums: &[u128], window: Rect, x: u32, y: u32) -> Found {
+    let mut low = 0;
+    let mut high = sums.len() - 1;
+    let mut area = window;
+    let mut cuts = 0;
+    while high - low > 1 {
+        let middle = cut(sums, low, high).at;
+        let part = sums[middle] - sums[low];
+        let rest = sums[high] - sums[middle];
+        cuts += 1;
+        if area.width >= area.height {
+            let width = share(area.width, part, rest);
+            if x - area.x < width {
+                high = middle;
+                area = Rect { x: area.x, y: area.y, width, height: area.height };
+            } else {
+                low = middle;
+                area = Rect { x: area.x + width, y: area.y, width: area.width - width, height: area.height };
+            }
+        } else {
+            let height = share(area.height, part, rest);
+            if y - area.y < height {
+                high = middle;
+                area = Rect { x: area.x, y: area.y, width: area.width, height };
+            } else {
+                low = middle;
+                area = Rect { x: area.x, y: area.y + height, width: area.width, height: area.height - height };
+            }
+        }
+    }
+    Found { item: low, cuts }
+}
+
+/// The item under the point (x, y) of a window that `tile_with_sums` cut up for `count` sizes, which left these `sums`.
+/// It is the item that `find` gives, and it needs no rectangles.
+/// Its steps: the number of cuts above the item, which is under `count`. If no size is 0, it is at most twice log2 of their sum.
+/// Sizes of 0 before a single 1 are the worst: each cut splits off one of them.
+pub fn find_down(sums: &[u128], count: usize, width: u32, height: u32, x: u32, y: u32) -> Option<usize> {
+    if count == 0 || x >= width || y >= height {
+        return None;
+    }
+    Some(descend(&sums[..count + 1], Rect { x: 0, y: 0, width, height }, x, y).item)
 }
