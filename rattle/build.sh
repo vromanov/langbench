@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds a program with the unofficial Windows port of Rattle. Run it as root in WSL:
-#   wsl -d Ubuntu-24.04 -u root -- bash ../diskmap/rattle/build.sh diskmap|compare|langbench [LEVEL]
+#   wsl -d Ubuntu-24.04 -u root -- bash ../diskmap/rattle/build.sh diskmap|compare|bench|langbench [LEVEL]
 # The port's compiler is built here from its sources by the official compiler. Nobody has reviewed all of those sources,
 # so it runs with no network, no Windows drives and no home folder. It sees a copy of the program's sources, and can
 # write only to its output folder. RATTLE_KIT names another kit.
@@ -23,9 +23,14 @@ diskmap)
   for crate in disk layout map scan translate words; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
   ;;
 compare)
-  cp -r "$PROJECT/rattle/compare" "$PROJECT/rattle/pictures" "$WORK/job/"
+  cp -r "$PROJECT"/rattle/{compare,driver,pictures} "$WORK/job/"
   for_target x86_64-windows "$WORK/job/compare/src/main.rt"
   for_target x86_64-windows "$WORK/job/pictures/src/lib.rt"
+  ;;
+bench)
+  cp -r "$PROJECT"/rattle/{bench,driver,measure,pictures} "$WORK/job/"
+  for_target x86_64-windows "$WORK/job/bench/src/main.rt"
+  for crate in measure pictures; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
   ;;
 langbench)
   mkdir "$WORK/out/langbench"
@@ -45,7 +50,7 @@ langbench)
     done
   done
   ;;
-*) echo "usage: build.sh diskmap|compare|langbench [LEVEL]" >&2; exit 2 ;;
+*) echo "usage: build.sh diskmap|compare|bench|langbench [LEVEL]" >&2; exit 2 ;;
 esac
 
 cat > "$WORK/job/run.sh" <<'EOF'
@@ -67,8 +72,13 @@ if [ "$program" = diskmap ]; then
     windows=/kit/windows/src/lib.rt,core,std lent=/job/lent/src/lib.rt,core,std,windows \
     diskmap=/job/diskmap/src/main.rt,core,std,disk,layout,lent,map,scan,translate,windows
 elif [ "$program" = compare ]; then
-  build x86_64-windows compare.exe pictures,windows pictures=/job/pictures/src/lib.rt,core,std \
-    windows=/kit/windows/src/lib.rt,core,std compare=/job/compare/src/main.rt,core,std,pictures,windows
+  build x86_64-windows compare.exe driver,pictures,windows pictures=/job/pictures/src/lib.rt,core,std \
+    windows=/kit/windows/src/lib.rt,core,std driver=/job/driver/src/lib.rt,core,std,pictures,windows \
+    compare=/job/compare/src/main.rt,core,std,driver,pictures
+elif [ "$program" = bench ]; then
+  build x86_64-windows bench.exe driver,measure,pictures,windows pictures=/job/pictures/src/lib.rt,core,std \
+    windows=/kit/windows/src/lib.rt,core,std driver=/job/driver/src/lib.rt,core,std,pictures,windows \
+    measure=/job/measure/src/lib.rt,core,std bench=/job/bench/src/main.rt,core,std,driver,measure
 else
   for job in /job/*checked; do
     name=${job##*/} system=${name%-*} end=
