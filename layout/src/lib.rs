@@ -1,4 +1,4 @@
-//! Cuts a window into one rectangle for each size. The Rattle twin of this file has the same bodies and contracts.
+//! Cuts a window into one rectangle for each size. The Rattle twin of this file has the same bodies, and contracts.
 
 #[derive(Clone, Copy)]
 pub struct Rect {
@@ -10,10 +10,15 @@ pub struct Rect {
 
 /// The part of `length` that `part` out of `part + rest` gets.
 fn share(length: u32, part: u128, rest: u128) -> u32 {
-    if part + rest == 0 {
+    let total = part + rest;
+    if total == 0 {
         return length / 2;
     }
-    (length as u128 * part / (part + rest)) as u32
+    if total < 1 << 96 {
+        return (length as u128 * part / total) as u32;
+    }
+    // The product would not fit in 128 bits, and the lowest 32 bits of such a total change nothing that one can see.
+    (length as u128 * (part >> 32) / (total >> 32)) as u32
 }
 
 /// Where to cut the items from `low` to `high`, so that both sides weigh about the same and neither is empty.
