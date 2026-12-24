@@ -13,7 +13,7 @@ trap 'rm -rf "$WORK"' EXIT
 mkdir "$WORK/job" "$WORK/out"
 
 # for_target TARGET FILE: names the target in a crate's root. Rust has no such line, so only the copy gets it.
-for_target() { sed -i -e '/^#!\[targets/d' -e "1i #![targets(\"$1\")]" "$2"; }
+for_target() { sed -i -e "1i #![targets(\"$1\")]" -e "/^#!\[targets/d" "$2"; }
 
 case $PROGRAM in
 diskmap)
