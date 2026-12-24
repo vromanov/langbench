@@ -3,6 +3,7 @@
 //! diskmap [FOLDER]                    opens the map, of C:\ by default
 //! diskmap --scan FOLDER [THREADS]     prints totals and times
 //! diskmap --layout COUNT ROUNDS       cuts a window into COUNT rectangles, ROUNDS times
+//! diskmap --layout COUNT ROUNDS zeros the same for sizes of 0 before a single 1, which once overflowed the stack
 //!
 //! Rust and Rattle compile this same file. Only the crates `layout` and `windows` are written twice.
 
@@ -55,12 +56,13 @@ impl Numbers {
     }
 }
 
-fn cut_windows(count: usize, rounds: usize) {
+fn cut_windows(count: usize, rounds: usize, zeros: bool) {
     let mut numbers = Numbers { state: 88172645463325252 };
     let mut sizes = Vec::new();
-    for _ in 0..count {
+    for i in 0..count {
         let bits = numbers.next() % 40;
-        sizes.push(numbers.next() >> (24 + bits));
+        let size = numbers.next() >> (24 + bits);
+        sizes.push(if zeros { (i + 1 == count) as u64 } else { size });
     }
     let start = Instant::now();
     let mut check: u64 = 0;
@@ -118,7 +120,13 @@ fn main() {
     };
     match words.first() {
         Some(word) if word == "--scan" => scan_folder(folder, number(words.get(2), THREADS).max(1)),
-        Some(word) if word == "--layout" => cut_windows(number(words.get(1), 1000), number(words.get(2), 1000)),
+        Some(word) if word == "--layout" => {
+            let zeros = match words.get(3) {
+                Some(word) => word == "zeros",
+                None => false,
+            };
+            cut_windows(number(words.get(1), 1000), number(words.get(2), 1000), zeros)
+        }
         Some(word) => view::show(word, THREADS),
         None => view::show("C:\\", THREADS),
     }

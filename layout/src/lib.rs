@@ -38,7 +38,8 @@ fn cut(sums: &[u128], low: usize, high: usize) -> Cut {
     if weight == 0 {
         return Cut { at: low + (high - low) / 2, looks: 0 };
     }
-    let goal = sums[low] + weight / 2;
+    // Rounded up, so that sizes of 0 before a single 1 do not split off one at a time.
+    let goal = sums[low] + (weight - weight / 2);
     let mut first = low + 1;
     let mut last = high - 1;
     let mut looks = 0;
@@ -54,27 +55,63 @@ fn cut(sums: &[u128], low: usize, high: usize) -> Cut {
     Cut { at: first, looks }
 }
 
+/// The second half of a cut, which waits until the first one is done. It begins where that one ends.
+#[derive(Clone, Copy)]
+struct Waiting {
+    high: usize,
+    area: Rect,
+}
+
+/// So many halves wait at most, for up to 2^64 sizes of up to 2^64 - 1.
+/// A list of so many takes 7,752 bytes of the stack, however deep the tree of cuts is.
+const MOST_WAITING: usize = 323;
+
+/// Writes the rectangles of the items from `start` to `end`, which cut `window` up, into the same places of `out`.
+/// It goes into the first half of each cut, and the second one waits in `waiting`.
+fn place_with(sums: &[u128], start: usize, end: usize, window: Rect, out: &mut [Rect], waiting: &mut [Waiting]) {
+    let mut top = 0;
+    let mut low = start;
+    let mut high = end;
+    let mut area = window;
+    while high < end || high - low > 1 {
+        if high - low > 1 {
+            let middle = cut(sums, low, high).at;
+            let part = sums[middle] - sums[low];
+            let rest = sums[high] - sums[middle];
+            if area.width >= area.height {
+                let width = share(area.width, part, rest);
+                let right = Rect { x: area.x + width, y: area.y, width: area.width - width, height: area.height };
+                waiting[top] = Waiting { high, area: right };
+                area = Rect { x: area.x, y: area.y, width, height: area.height };
+            } else {
+                let height = share(area.height, part, rest);
+                let bottom = Rect { x: area.x, y: area.y + height, width: area.width, height: area.height - height };
+                waiting[top] = Waiting { high, area: bottom };
+                area = Rect { x: area.x, y: area.y, width: area.width, height };
+            }
+            top += 1;
+            high = middle;
+        } else {
+            out[low] = area;
+            low = high;
+            top -= 1;
+            high = waiting[top].high;
+            area = waiting[top].area;
+        }
+    }
+    out[low] = area;
+}
+
 /// Writes the rectangles of the items from `low` to `high`, which cut `area` up, into the same places of `out`.
 fn place(sums: &[u128], low: usize, high: usize, area: Rect, out: &mut [Rect]) {
-    if high - low == 1 {
-        out[low] = area;
-        return;
-    }
-    let middle = cut(sums, low, high).at;
-    let part = sums[middle] - sums[low];
-    let rest = sums[high] - sums[middle];
-    if area.width >= area.height {
-        let width = share(area.width, part, rest);
-        let left = Rect { x: area.x, y: area.y, width, height: area.height };
-        let right = Rect { x: area.x + width, y: area.y, width: area.width - width, height: area.height };
-        place(sums, low, middle, left, out);
-        place(sums, middle, high, right, out);
+    // Most layouts are small, and clearing the longest list would take longer than such a layout.
+    let none = Waiting { high: 0, area };
+    if high - low <= 16 {
+        place_with(sums, low, high, area, out, &mut [none; 16]);
+    } else if high - low <= 64 {
+        place_with(sums, low, high, area, out, &mut [none; 64]);
     } else {
-        let height = share(area.height, part, rest);
-        let top = Rect { x: area.x, y: area.y, width: area.width, height };
-        let bottom = Rect { x: area.x, y: area.y + height, width: area.width, height: area.height - height };
-        place(sums, low, middle, top, out);
-        place(sums, middle, high, bottom, out);
+        place_with(sums, low, high, area, out, &mut [none; MOST_WAITING]);
     }
 }
 
@@ -166,11 +203,48 @@ fn descend(sums: &[u128], window: Rect, x: u32, y: u32) -> Found {
 
 /// The item under the point (x, y) of a window that `tile_with_sums` cut up for `count` sizes, which left these `sums`.
 /// It is the item that `find` gives, and it needs no rectangles.
-/// Its steps: the number of cuts above the item, which is under `count`. If no size is 0, it is at most twice log2 of their sum.
-/// Sizes of 0 before a single 1 are the worst: each cut splits off one of them.
+/// Its steps: the number of cuts above the item, which is under `count`, and at most `1 + log2 count + 2 * log2 (2 * sum + 1)`.
 pub fn find_down(sums: &[u128], count: usize, width: u32, height: u32, x: u32, y: u32) -> Option<usize> {
     if count == 0 || x >= width || y >= height {
         return None;
     }
     Some(descend(&sums[..count + 1], Rect { x: 0, y: 0, width, height }, x, y).item)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn depth(sums: &[u128], low: usize, high: usize) -> u32 {
+        if high - low == 1 {
+            return 0;
+        }
+        let middle = cut(sums, low, high).at;
+        1 + depth(sums, low, middle).max(depth(sums, middle, high))
+    }
+
+    /// The sharper bound that the proof of the Rattle twin goes through. The one that it promises allows depth 7 here.
+    fn measure(weight: u128, front: u128, gaps: u128) -> u128 {
+        match (weight, front) {
+            (0, _) => gaps,
+            (_, 0) => 2 * gaps,
+            _ => 4 * gaps * weight * front,
+        }
+    }
+
+    #[test]
+    fn no_short_list_is_cut_deeply() {
+        for count in 1..=8 {
+            for code in 0..4usize.pow(count as u32) {
+                let mut sums = vec![0u128];
+                for i in 0..count {
+                    sums.push(sums[i] + (code >> (2 * i) & 3) as u128);
+                }
+                let (weight, items) = (sums[count], count as u128);
+                let deep = 1u128 << depth(&sums, 0, count);
+                assert!(deep <= 2 * measure(weight, sums[count - 1], items - 1) + 1, "depth of {sums:?}");
+                assert!(deep <= 2 * items * (2 * weight + 1).pow(2), "promised depth of {sums:?}");
+            }
+        }
+    }
 }
