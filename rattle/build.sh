@@ -22,6 +22,11 @@ diskmap)
   for_target x86_64-windows "$WORK/job/src/main.rs"
   for_target x86_64-windows "$WORK/job/layout/src/lib.rt"
   ;;
+newmap)
+  cp -r "$PROJECT/rattle/diskmap" "$PROJECT"/rattle/{disk,scan} "$WORK/job/"
+  for_target x86_64-windows "$WORK/job/diskmap/src/main.rt"
+  for crate in disk scan; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
+  ;;
 compare)
   cp -r "$PROJECT/rattle/compare" "$PROJECT/rattle/pictures" "$WORK/job/"
   for_target x86_64-windows "$WORK/job/compare/src/main.rt"
@@ -63,6 +68,10 @@ build() {
 if [ "$program" = diskmap ]; then
   build x86_64-windows diskmap-rattle.exe layout,windows layout=/job/layout/src/lib.rt,core,std \
     windows=/kit/windows/src/lib.rt,core,std diskmap=/job/src/main.rs,core,std,layout,windows
+elif [ "$program" = newmap ]; then
+  build x86_64-windows diskmap-new.exe disk,scan,windows disk=/job/disk/src/lib.rt,core,std \
+    scan=/job/scan/src/lib.rt,core,std,disk windows=/kit/windows/src/lib.rt,core,std \
+    newmap=/job/diskmap/src/main.rt,core,std,disk,scan,windows
 elif [ "$program" = compare ]; then
   build x86_64-windows compare.exe pictures,windows pictures=/job/pictures/src/lib.rt,core,std \
     windows=/kit/windows/src/lib.rt,core,std compare=/job/compare/src/main.rt,core,std,pictures,windows
