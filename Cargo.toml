@@ -1,0 +1,20 @@
+[package]
+name = "diskmap"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+layout = { path = "layout" }
+windows = { path = "windows" }
+
+[workspace]
+members = ["layout", "windows"]
+
+# Rattle checks overflow and aborts on a panic, so Rust does the same here.
+[profile.release]
+opt-level = 3
+codegen-units = 1
+lto = true
+panic = "abort"
+overflow-checks = true
+strip = true
