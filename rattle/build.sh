@@ -1,12 +1,13 @@
 #!/bin/bash
 # Builds a program with the unofficial Windows port of Rattle. Run it as root in WSL:
 #   wsl -d Ubuntu-24.04 -u root -- bash ../diskmap/rattle/build.sh diskmap|compare|langbench [LEVEL]
-# The port's compiler is a binary that nobody has reviewed, so it runs with no network, no Windows drives and no
-# home folder. It sees a copy of the sources, and can write only to its output folder.
+# The port's compiler is built here from its sources by the official compiler. Nobody has reviewed all of those sources,
+# so it runs with no network, no Windows drives and no home folder. It sees a copy of the program's sources, and can
+# write only to its output folder. RATTLE_KIT names another kit.
 set -euo pipefail
 PROGRAM=${1:-diskmap}
 LEVEL=${2--O3}
-KIT=${RATTLE_KIT:-~/lab/fork/kit/rattle-windows-kit}
+KIT=${RATTLE_KIT:-~/lab/port/kit}
 PROJECT=$(cd "$(dirname "$0")/.." && pwd)
 WORK=$(mktemp -d /var/tmp/rattle-build.XXXXXX)
 trap 'rm -rf "$WORK"' EXIT
