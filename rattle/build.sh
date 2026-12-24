@@ -1,32 +1,72 @@
 #!/bin/bash
-# Builds out/diskmap-rattle.exe with the unofficial Windows port of Rattle. Run it as root in WSL:
-#   wsl -d Ubuntu-24.04 -u root -- bash ../diskmap/rattle/build.sh [LEVEL]
+# Builds a program with the unofficial Windows port of Rattle. Run it as root in WSL:
+#   wsl -d Ubuntu-24.04 -u root -- bash ../diskmap/rattle/build.sh diskmap|langbench [LEVEL]
 # The port's compiler is a binary that nobody has reviewed, so it runs with no network, no Windows drives and no
 # home folder. It sees a copy of the sources, and can write only to its output folder.
 set -euo pipefail
-LEVEL=${1--O3}
+PROGRAM=${1:-diskmap}
+LEVEL=${2--O3}
 KIT=${RATTLE_KIT:-~/lab/fork/kit/rattle-windows-kit}
 PROJECT=$(cd "$(dirname "$0")/.." && pwd)
-WORK=$(mktemp -d /var/tmp/diskmap.XXXXXX)
+WORK=$(mktemp -d /var/tmp/rattle-build.XXXXXX)
 trap 'rm -rf "$WORK"' EXIT
 mkdir "$WORK/job" "$WORK/out"
-cp -r "$PROJECT/src" "$PROJECT/rattle/layout" "$WORK/job/"
-# The official compiler, which checks the proofs, knows only Linux. No code here depends on the system.
-sed -i 's/x86_64-linux/x86_64-windows/' "$WORK/job/layout/src/lib.rt"
-# Rust has no such line, so only the copy gets it.
-sed -i '1i #![targets("x86_64-windows")]' "$WORK/job/src/main.rs"
-chmod -R a+rX "$WORK"; chmod 777 "$WORK/out"
+
+# for_target TARGET FILE: names the target in a crate's root. Rust has no such line, so only the copy gets it.
+for_target() { sed -i -e '/^#!\[targets/d' -e "1i #![targets(\"$1\")]" "$2"; }
+
+case $PROGRAM in
+diskmap)
+  cp -r "$PROJECT/src" "$PROJECT/rattle/layout" "$WORK/job/"
+  for_target x86_64-windows "$WORK/job/src/main.rs"
+  for_target x86_64-windows "$WORK/job/layout/src/lib.rt"
+  ;;
+langbench)
+  mkdir "$WORK/out/langbench"
+  for system in windows linux; do
+    for kind in checked unchecked; do
+      job=$WORK/job/$system-$kind
+      mkdir "$job"
+      cp "$PROJECT/langbench/src/main.rs" "$job/main.rs"
+      if [ $kind = checked ]; then
+        # A file that ends in .rs is in the Rust dialect, which checks indices and overflow.
+        cp "$PROJECT/langbench/kernels/src/lib.rs" "$job/lib.rs"
+      else
+        sed 's|^//@rattle ||' "$PROJECT/langbench/kernels/src/lib.rs" > "$job/lib.rt"
+      fi
+      for_target x86_64-$system "$job/main.rs"
+      for_target x86_64-$system "$job"/lib.r?
+    done
+  done
+  ;;
+*) echo "usage: build.sh diskmap|langbench [LEVEL]" >&2; exit 2 ;;
+esac
 
 cat > "$WORK/job/run.sh" <<'EOF'
-crates=core,os,access,global,alloc,heap,std libraries=()
+program=$1 level=$2 crates=core,os,access,global,alloc,heap,std libraries=()
 for crate in ${crates//,/ }; do libraries+=("$crate=/kit/lib/$crate.rti"); done
-start=$EPOCHREALTIME
-/kit/rattle build --unproved $1 --target x86_64-windows --crate-name diskmap --output /out/diskmap-rattle.exe \
-  --library-crates $crates,layout,windows "${libraries[@]}" \
-  layout=/job/layout/src/lib.rt,core,std windows=/kit/windows/src/lib.rt,core,std \
-  diskmap=/job/src/main.rs,core,std,layout,windows || exit
-awk -v a="$start" -v b="$EPOCHREALTIME" 'BEGIN { printf "built in %.2f s\n", b - a }'
+
+# build TARGET OUTPUT CRATES CRATE...: CRATES are the names below the program that count as libraries.
+build() {
+  local start=$EPOCHREALTIME
+  /kit/rattle build --unproved $level --target "$1" --crate-name "$program" --output "/out/$2" \
+    --library-crates "$crates,$3" "${libraries[@]}" "${@:4}" || exit
+  awk -v a="$start" -v b="$EPOCHREALTIME" -v name="$2" 'BEGIN { printf "%s: built in %.2f s\n", name, b - a }'
+}
+
+if [ "$program" = diskmap ]; then
+  build x86_64-windows diskmap-rattle.exe layout,windows layout=/job/layout/src/lib.rt,core,std \
+    windows=/kit/windows/src/lib.rt,core,std diskmap=/job/src/main.rs,core,std,layout,windows
+else
+  for job in /job/*checked; do
+    name=${job##*/} system=${name%-*} end=
+    [ "$system" = windows ] && end=.exe
+    build x86_64-$system "langbench/rattle-${name#*-}$end" kernels kernels="$(ls "$job"/lib.r?)",core,std \
+      langbench="$job/main.rs",core,std,kernels
+  done
+fi
 EOF
+chmod -R a+rX "$WORK"; find "$WORK/out" -type d -exec chmod 777 {} +
 
 systemd-run --wait --pipe --collect --quiet \
   -p User=nobody -p Group=nogroup -p NoNewPrivileges=yes -p CapabilityBoundingSet= \
@@ -35,6 +75,6 @@ systemd-run --wait --pipe --collect --quiet \
   -p ProtectKernelTunables=yes -p ProtectKernelModules=yes -p ProtectControlGroups=yes \
   -p MemoryMax=3G -p MemorySwapMax=0 -p TasksMax=128 -p RuntimeMaxSec=100 \
   -p "BindReadOnlyPaths=$KIT:/kit $WORK/job:/job" -p "BindPaths=$WORK/out:/out" \
-  /bin/bash /job/run.sh "$LEVEL"
+  /bin/bash /job/run.sh "$PROGRAM" "$LEVEL"
 mkdir -p "$PROJECT/out"
-cp "$WORK/out/diskmap-rattle.exe" "$PROJECT/out/"
+cp -r "$WORK/out/." "$PROJECT/out/"

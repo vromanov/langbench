@@ -8,7 +8,7 @@ layout = { path = "layout" }
 windows = { path = "windows" }
 
 [workspace]
-members = ["layout", "windows"]
+members = ["layout", "windows", "langbench", "langbench/kernels"]
 
 # Rattle checks overflow and aborts on a panic, so Rust does the same here.
 [profile.release]
@@ -18,3 +18,8 @@ lto = true
 panic = "abort"
 overflow-checks = true
 strip = true
+
+# What Rust does by default: indices are checked, and overflow is not.
+[profile.usual]
+inherits = "release"
+overflow-checks = false

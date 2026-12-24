@@ -1,0 +1,9 @@
+[package]
+name = "langbench"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+kernels = { path = "kernels" }
+# Rattle's allocator is designed after mimalloc. With this feature Rust gets that one, so the languages compare alone.
+mimalloc = { version = "0.1", optional = true, default-features = false }
