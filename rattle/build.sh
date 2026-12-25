@@ -73,7 +73,7 @@ if [ "$program" = diskmap ]; then
     draw=/job/draw/src/lib.rt,core,std,buffer,layout,words engine=/job/engine/src/lib.rt,core,std,animation,buffer,draw,layout \
     scan=/job/scan/src/lib.rt,core,std,disk map=/job/map/src/lib.rt,core,std,buffer,disk,draw,engine,layout,words \
     translate=/job/translate/src/lib.rt,core,std,disk,scan \
-    windows=/kit/windows/src/lib.rt,core,std lent=/job/lent/src/lib.rt,core,std,windows \
+    windows=/kit/windows/src/lib.rt,core,std lent=/job/lent/src/lib.rt,core,std,translate,windows \
     shell=/job/shell/src/lib.rt,core,std,draw,engine,layout,lent \
     diskmap=/job/diskmap/src/main.rt,core,std,disk,lent,map,scan,shell,translate,windows
 elif [ "$program" = compare ]; then
