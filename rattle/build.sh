@@ -99,7 +99,7 @@ if [ "$program" = diskmap ]; then
     listing=/job/listing/src/lib.rt,core,std,disk,scan,translate,steps \
     windows=/kit/windows/src/lib.rt,core,std lent=/job/lent/src/lib.rt,core,std,translate,windows,steps \
     shell=/job/shell/src/lib.rt,core,std,draw,engine,layout,lent,steps \
-    "$top=/job/diskmap/src/$root,core,std,disk,draw,handover,lent,listing,map,ntfs,rights,scan,shell,translate,windows,steps"
+    "$top=/job/diskmap/src/$root,core,std,disk,draw,engine,handover,lent,listing,map,ntfs,rights,scan,shell,translate,windows,steps"
 elif [ "$program" = listing_probe ]; then
   build x86_64-windows listing_probe.exe disk,listing,scan,steps,translate,windows \
     --dll "kernel32.dll:CreateFileW,GetFileInformationByHandleEx,GetLastError,CloseHandle" \
