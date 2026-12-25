@@ -20,9 +20,9 @@ for_target() { sed -i -e "1i #![targets(\"$1\")]" -e "/^#!\[targets/d" "$2"; }
 
 case $PROGRAM in
 diskmap)
-  cp -r "$PROJECT/rattle/diskmap" "$PROJECT"/rattle/{animation,buffer,disk,layout,lent,map,scan,translate,words} "$WORK/job/"
+  cp -r "$PROJECT/rattle/diskmap" "$PROJECT"/rattle/{animation,buffer,disk,draw,engine,layout,lent,map,scan,shell,translate,words} "$WORK/job/"
   for_target x86_64-windows "$WORK/job/diskmap/src/main.rt"
-  for crate in animation buffer disk layout map scan translate words; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
+  for crate in animation buffer disk draw engine layout map scan translate words; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
   ;;
 compare)
   cp -r "$PROJECT"/rattle/{compare,driver,pictures} "$WORK/job/"
@@ -68,12 +68,14 @@ build() {
 }
 
 if [ "$program" = diskmap ]; then
-  build x86_64-windows diskmap-rattle.exe animation,buffer,disk,layout,lent,map,scan,translate,windows,words animation=/job/animation/src/lib.rt,core,std buffer=/job/buffer/src/lib.rt,core,std \
+  build x86_64-windows diskmap-rattle.exe animation,buffer,disk,draw,engine,layout,lent,map,scan,shell,translate,windows,words animation=/job/animation/src/lib.rt,core,std buffer=/job/buffer/src/lib.rt,core,std \
     disk=/job/disk/src/lib.rt,core,std layout=/job/layout/src/lib.rt,core,std words=/job/words/src/lib.rt,core,std,buffer \
-    scan=/job/scan/src/lib.rt,core,std,disk map=/job/map/src/lib.rt,core,std,buffer,disk,layout,words \
-    translate=/job/translate/src/lib.rt,core,std,disk,map,scan \
-    windows=/kit/windows/src/lib.rt,core,std lent=/job/lent/src/lib.rt,core,std,windows \
-    diskmap=/job/diskmap/src/main.rt,core,std,animation,disk,layout,lent,map,scan,translate,windows
+    draw=/job/draw/src/lib.rt,core,std,buffer,layout,words engine=/job/engine/src/lib.rt,core,std,animation,buffer,draw,layout \
+    scan=/job/scan/src/lib.rt,core,std,disk map=/job/map/src/lib.rt,core,std,buffer,disk,draw,engine,layout,words \
+    translate=/job/translate/src/lib.rt,core,std,disk,scan \
+    windows=/kit/windows/src/lib.rt,core,std lent=/job/lent/src/lib.rt,core,std,translate,windows \
+    shell=/job/shell/src/lib.rt,core,std,draw,engine,layout,lent \
+    diskmap=/job/diskmap/src/main.rt,core,std,disk,lent,map,scan,shell,translate,windows
 elif [ "$program" = compare ]; then
   build x86_64-windows compare.exe driver,pictures,windows pictures=/job/pictures/src/lib.rt,core,std \
     windows=/kit/windows/src/lib.rt,core,std driver=/job/driver/src/lib.rt,core,std,pictures,windows \
