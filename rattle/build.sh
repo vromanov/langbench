@@ -9,6 +9,8 @@ PROGRAM=${1:-diskmap}
 LEVEL=${2--O3}
 KIT=${RATTLE_KIT:-~/lab/port/kit}
 PROJECT=$(cd "$(dirname "$0")/.." && pwd)
+# OUT names another folder when the current program is running and its exe is locked.
+OUT=${OUT:-$PROJECT/out}
 WORK=$(mktemp -d /var/tmp/rattle-build.XXXXXX)
 trap 'rm -rf "$WORK"' EXIT
 mkdir "$WORK/job" "$WORK/out"
@@ -18,9 +20,9 @@ for_target() { sed -i -e "1i #![targets(\"$1\")]" -e "/^#!\[targets/d" "$2"; }
 
 case $PROGRAM in
 diskmap)
-  cp -r "$PROJECT/rattle/diskmap" "$PROJECT"/rattle/{disk,layout,lent,map,scan,translate,words} "$WORK/job/"
+  cp -r "$PROJECT/rattle/diskmap" "$PROJECT"/rattle/{buffer,disk,layout,lent,map,scan,translate,words} "$WORK/job/"
   for_target x86_64-windows "$WORK/job/diskmap/src/main.rt"
-  for crate in disk layout map scan translate words; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
+  for crate in buffer disk layout map scan translate words; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
   ;;
 compare)
   cp -r "$PROJECT"/rattle/{compare,driver,pictures} "$WORK/job/"
@@ -66,9 +68,10 @@ build() {
 }
 
 if [ "$program" = diskmap ]; then
-  build x86_64-windows diskmap-rattle.exe disk,layout,lent,map,scan,translate,windows,words disk=/job/disk/src/lib.rt,core,std \
-    layout=/job/layout/src/lib.rt,core,std words=/job/words/src/lib.rt,core,std scan=/job/scan/src/lib.rt,core,std,disk \
-    map=/job/map/src/lib.rt,core,std,disk,layout,words translate=/job/translate/src/lib.rt,core,std,disk,map,scan \
+  build x86_64-windows diskmap-rattle.exe buffer,disk,layout,lent,map,scan,translate,windows,words buffer=/job/buffer/src/lib.rt,core,std \
+    disk=/job/disk/src/lib.rt,core,std layout=/job/layout/src/lib.rt,core,std words=/job/words/src/lib.rt,core,std,buffer \
+    scan=/job/scan/src/lib.rt,core,std,disk map=/job/map/src/lib.rt,core,std,buffer,disk,layout,words \
+    translate=/job/translate/src/lib.rt,core,std,disk,map,scan \
     windows=/kit/windows/src/lib.rt,core,std lent=/job/lent/src/lib.rt,core,std,windows \
     diskmap=/job/diskmap/src/main.rt,core,std,disk,layout,lent,map,scan,translate,windows
 elif [ "$program" = compare ]; then
@@ -98,5 +101,5 @@ systemd-run --wait --pipe --collect --quiet \
   -p MemoryMax=3G -p MemorySwapMax=0 -p TasksMax=128 -p RuntimeMaxSec=100 \
   -p "BindReadOnlyPaths=$KIT:/kit $WORK/job:/job" -p "BindPaths=$WORK/out:/out" \
   /bin/bash /job/run.sh "$PROGRAM" "$LEVEL"
-mkdir -p "$PROJECT/out"
-cp -r "$WORK/out/." "$PROJECT/out/"
+mkdir -p "$OUT"
+cp -r "$WORK/out/." "$OUT/"
