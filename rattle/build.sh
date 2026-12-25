@@ -7,7 +7,7 @@
 set -euo pipefail
 PROGRAM=${1:-diskmap}
 LEVEL=${2--O3}
-KIT=${RATTLE_KIT:-~/lab/port/kit}
+KIT=${RATTLE_KIT:-~/lab/port-main/kit}
 PROJECT=$(cd "$(dirname "$0")/.." && pwd)
 # OUT names another folder when the current program is running and its exe is locked.
 OUT=${OUT:-$PROJECT/out}
