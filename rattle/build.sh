@@ -18,11 +18,20 @@ mkdir "$WORK/job" "$WORK/out"
 # for_target TARGET FILE: names the target in a crate's root. Rust has no such line, so only the copy gets it.
 for_target() { sed -i -e "1i #![targets(\"$1\")]" -e "/^#!\[targets/d" "$2"; }
 
+# `helper_test` is a second program in the folder of `diskmap`, with the same libraries.
+ROOT=main.rt
+NAME=diskmap-rattle.exe
+CRATE=diskmap
+if [ "$PROGRAM" = helper_test ]; then
+  PROGRAM=diskmap ROOT=helper_test.rt NAME=helper_test.exe CRATE=helper_test
+fi
+
 case $PROGRAM in
 diskmap)
-  cp -r "$PROJECT/rattle/diskmap" "$PROJECT"/rattle/{animation,buffer,disk,draw,engine,layout,lent,listing,map,ntfs,scan,shell,steps,translate,words} "$WORK/job/"
+  cp -r "$PROJECT/rattle/diskmap" "$PROJECT"/rattle/{animation,buffer,disk,draw,engine,handover,layout,lent,listing,map,ntfs,rights,scan,shell,steps,translate,words} "$WORK/job/"
   for_target x86_64-windows "$WORK/job/diskmap/src/main.rt"
-  for crate in animation buffer disk draw engine layout listing map ntfs scan steps translate words; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
+  for_target x86_64-windows "$WORK/job/diskmap/src/helper_test.rt"
+  for crate in animation buffer disk draw engine handover layout listing map ntfs rights scan steps translate words; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
   ;;
 listing_probe)
   cp -r "$PROJECT"/rattle/{listing_probe,listing,disk,scan,steps,translate} "$WORK/job/"
@@ -58,35 +67,36 @@ langbench)
     done
   done
   ;;
-*) echo "usage: build.sh diskmap|listing_probe|compare|bench|langbench [LEVEL]" >&2; exit 2 ;;
+*) echo "usage: build.sh diskmap|helper_test|listing_probe|compare|bench|langbench [LEVEL]" >&2; exit 2 ;;
 esac
 
 cat > "$WORK/job/run.sh" <<'EOF'
-program=$1 level=$2 crates=core,os,access,global,alloc,heap,std libraries=()
+program=$1 level=$2 root=$3 name=$4 top=$5 crates=core,os,access,global,alloc,heap,std libraries=()
 for crate in ${crates//,/ }; do libraries+=("$crate=/kit/lib/$crate.rti"); done
 
 # build TARGET OUTPUT CRATES CRATE...: CRATES are the names below the program that count as libraries.
 build() {
   local start=$EPOCHREALTIME
-  /kit/rattle build --unproved $level --target "$1" --crate-name "$program" --output "/out/$2" \
+  /kit/rattle build --unproved $level --target "$1" --crate-name "$top" --output "/out/$2" \
     --library-crates "$crates,$3" "${libraries[@]}" "${@:4}" || exit
   awk -v a="$start" -v b="$EPOCHREALTIME" -v name="$2" 'BEGIN { printf "%s: built in %.2f s\n", name, b - a }'
 }
 
 if [ "$program" = diskmap ]; then
   # `listing` declares these as `extern` functions, so the .exe imports them from this DLL.
-  build x86_64-windows diskmap-rattle.exe animation,buffer,disk,draw,engine,layout,lent,listing,map,ntfs,scan,shell,steps,translate,windows,words \
+  build x86_64-windows "$name" animation,buffer,disk,draw,engine,handover,layout,lent,listing,map,ntfs,rights,scan,shell,steps,translate,windows,words \
     --dll "kernel32.dll:CreateFileW,GetFileInformationByHandleEx,GetLastError,CloseHandle" steps=/job/steps/src/lib.rt,core,std \
     animation=/job/animation/src/lib.rt,core,std,steps buffer=/job/buffer/src/lib.rt,core,std,steps \
     disk=/job/disk/src/lib.rt,core,std,steps layout=/job/layout/src/lib.rt,core,std,steps words=/job/words/src/lib.rt,core,std,buffer,steps \
     draw=/job/draw/src/lib.rt,core,std,buffer,layout,words,steps engine=/job/engine/src/lib.rt,core,std,animation,buffer,draw,layout,steps \
     ntfs=/job/ntfs/src/lib.rt,core,std,disk,steps \
+    handover=/job/handover/src/lib.rt,core,std,disk,steps rights=/job/rights/src/lib.rt,core,std,handover,steps \
     scan=/job/scan/src/lib.rt,core,std,disk,steps map=/job/map/src/lib.rt,core,std,buffer,disk,draw,engine,layout,words,steps \
     translate=/job/translate/src/lib.rt,core,std,disk,scan,steps \
     listing=/job/listing/src/lib.rt,core,std,disk,scan,translate,steps \
     windows=/kit/windows/src/lib.rt,core,std lent=/job/lent/src/lib.rt,core,std,translate,windows,steps \
     shell=/job/shell/src/lib.rt,core,std,draw,engine,layout,lent,steps \
-    diskmap=/job/diskmap/src/main.rt,core,std,disk,lent,listing,map,ntfs,scan,shell,translate,windows,steps
+    "$top=/job/diskmap/src/$root,core,std,disk,handover,lent,listing,map,ntfs,rights,scan,shell,translate,windows,steps"
 elif [ "$program" = listing_probe ]; then
   build x86_64-windows listing_probe.exe disk,listing,scan,steps,translate,windows \
     --dll "kernel32.dll:CreateFileW,GetFileInformationByHandleEx,GetLastError,CloseHandle" \
@@ -122,6 +132,6 @@ systemd-run --wait --pipe --collect --quiet \
   -p ProtectKernelTunables=yes -p ProtectKernelModules=yes -p ProtectControlGroups=yes \
   -p MemoryMax=3G -p MemorySwapMax=0 -p TasksMax=128 -p RuntimeMaxSec=100 \
   -p "BindReadOnlyPaths=$KIT:/kit $WORK/job:/job" -p "BindPaths=$WORK/out:/out" \
-  /bin/bash /job/run.sh "$PROGRAM" "$LEVEL"
+  /bin/bash /job/run.sh "$PROGRAM" "$LEVEL" "$ROOT" "$NAME" "$CRATE"
 mkdir -p "$OUT"
 cp -r "$WORK/out/." "$OUT/"
