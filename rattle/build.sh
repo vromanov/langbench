@@ -20,9 +20,9 @@ for_target() { sed -i -e "1i #![targets(\"$1\")]" -e "/^#!\[targets/d" "$2"; }
 
 case $PROGRAM in
 diskmap)
-  cp -r "$PROJECT/rattle/diskmap" "$PROJECT"/rattle/{animation,buffer,disk,draw,engine,layout,lent,listing,map,scan,shell,steps,translate,words} "$WORK/job/"
+  cp -r "$PROJECT/rattle/diskmap" "$PROJECT"/rattle/{animation,buffer,disk,draw,engine,layout,lent,listing,map,ntfs,scan,shell,steps,translate,words} "$WORK/job/"
   for_target x86_64-windows "$WORK/job/diskmap/src/main.rt"
-  for crate in animation buffer disk draw engine layout listing map scan steps translate words; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
+  for crate in animation buffer disk draw engine layout listing map ntfs scan steps translate words; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
   ;;
 listing_probe)
   cp -r "$PROJECT"/rattle/{listing_probe,listing,disk,scan,steps,translate} "$WORK/job/"
@@ -75,17 +75,18 @@ build() {
 
 if [ "$program" = diskmap ]; then
   # `listing` declares these as `extern` functions, so the .exe imports them from this DLL.
-  build x86_64-windows diskmap-rattle.exe animation,buffer,disk,draw,engine,layout,lent,listing,map,scan,shell,steps,translate,windows,words \
+  build x86_64-windows diskmap-rattle.exe animation,buffer,disk,draw,engine,layout,lent,listing,map,ntfs,scan,shell,steps,translate,windows,words \
     --dll "kernel32.dll:CreateFileW,GetFileInformationByHandleEx,GetLastError,CloseHandle" steps=/job/steps/src/lib.rt,core,std \
     animation=/job/animation/src/lib.rt,core,std,steps buffer=/job/buffer/src/lib.rt,core,std,steps \
     disk=/job/disk/src/lib.rt,core,std,steps layout=/job/layout/src/lib.rt,core,std,steps words=/job/words/src/lib.rt,core,std,buffer,steps \
     draw=/job/draw/src/lib.rt,core,std,buffer,layout,words,steps engine=/job/engine/src/lib.rt,core,std,animation,buffer,draw,layout,steps \
+    ntfs=/job/ntfs/src/lib.rt,core,std,disk,steps \
     scan=/job/scan/src/lib.rt,core,std,disk,steps map=/job/map/src/lib.rt,core,std,buffer,disk,draw,engine,layout,words,steps \
     translate=/job/translate/src/lib.rt,core,std,disk,scan,steps \
     listing=/job/listing/src/lib.rt,core,std,disk,scan,translate,steps \
     windows=/kit/windows/src/lib.rt,core,std lent=/job/lent/src/lib.rt,core,std,translate,windows,steps \
     shell=/job/shell/src/lib.rt,core,std,draw,engine,layout,lent,steps \
-    diskmap=/job/diskmap/src/main.rt,core,std,disk,lent,listing,map,scan,shell,translate,windows,steps
+    diskmap=/job/diskmap/src/main.rt,core,std,disk,lent,listing,map,ntfs,scan,shell,translate,windows,steps
 elif [ "$program" = listing_probe ]; then
   build x86_64-windows listing_probe.exe disk,listing,scan,steps,translate,windows \
     --dll "kernel32.dll:CreateFileW,GetFileInformationByHandleEx,GetLastError,CloseHandle" \
