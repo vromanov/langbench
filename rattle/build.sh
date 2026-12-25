@@ -21,7 +21,7 @@ for_target() { sed -i -e "1i #![targets(\"$1\")]" -e "/^#!\[targets/d" "$2"; }
 # `helper_test` is a second program in the folder of `diskmap`, with the same libraries.
 ROOT=main.rt
 NAME=diskmap-rattle.exe
-CRATE=diskmap
+CRATE=$PROGRAM
 if [ "$PROGRAM" = helper_test ]; then
   PROGRAM=diskmap ROOT=helper_test.rt NAME=helper_test.exe CRATE=helper_test
 fi
