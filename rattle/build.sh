@@ -20,24 +20,25 @@ for_target() { sed -i -e "1i #![targets(\"$1\")]" -e "/^#!\[targets/d" "$2"; }
 
 case $PROGRAM in
 diskmap)
-  cp -r "$PROJECT/rattle/diskmap" "$PROJECT"/rattle/{animation,buffer,disk,draw,engine,layout,lent,listing,map,scan,shell,translate,words} "$WORK/job/"
+  cp -r "$PROJECT/rattle/diskmap" "$PROJECT"/rattle/{animation,buffer,disk,draw,engine,layout,lent,listing,map,scan,shell,steps,translate,words} "$WORK/job/"
   for_target x86_64-windows "$WORK/job/diskmap/src/main.rt"
-  for crate in animation buffer disk draw engine layout listing map scan translate words; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
+  for crate in animation buffer disk draw engine layout listing map scan steps translate words; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
   ;;
 listing_probe)
-  cp -r "$PROJECT"/rattle/{listing_probe,listing,disk,scan,translate} "$WORK/job/"
+  cp -r "$PROJECT"/rattle/{listing_probe,listing,disk,scan,steps,translate} "$WORK/job/"
   for_target x86_64-windows "$WORK/job/listing_probe/src/main.rt"
-  for crate in disk listing scan translate; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
+  for crate in disk listing scan steps translate; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
   ;;
 compare)
-  cp -r "$PROJECT"/rattle/{compare,driver,pictures} "$WORK/job/"
+  cp -r "$PROJECT"/rattle/{compare,driver,pictures,steps} "$WORK/job/"
   for_target x86_64-windows "$WORK/job/compare/src/main.rt"
   for_target x86_64-windows "$WORK/job/pictures/src/lib.rt"
+  for_target x86_64-windows "$WORK/job/steps/src/lib.rt"
   ;;
 bench)
-  cp -r "$PROJECT"/rattle/{bench,driver,measure,pictures} "$WORK/job/"
+  cp -r "$PROJECT"/rattle/{bench,driver,measure,pictures,steps} "$WORK/job/"
   for_target x86_64-windows "$WORK/job/bench/src/main.rt"
-  for crate in measure pictures; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
+  for crate in measure pictures steps; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
   ;;
 langbench)
   mkdir "$WORK/out/langbench"
@@ -74,28 +75,32 @@ build() {
 
 if [ "$program" = diskmap ]; then
   # `listing` declares these as `extern` functions, so the .exe imports them from this DLL.
-  build x86_64-windows diskmap-rattle.exe animation,buffer,disk,draw,engine,layout,lent,listing,map,scan,shell,translate,windows,words \
-    --dll "kernel32.dll:CreateFileW,GetFileInformationByHandleEx,GetLastError,CloseHandle" animation=/job/animation/src/lib.rt,core,std buffer=/job/buffer/src/lib.rt,core,std \
-    disk=/job/disk/src/lib.rt,core,std layout=/job/layout/src/lib.rt,core,std words=/job/words/src/lib.rt,core,std,buffer \
-    draw=/job/draw/src/lib.rt,core,std,buffer,layout,words engine=/job/engine/src/lib.rt,core,std,animation,buffer,draw,layout \
-    scan=/job/scan/src/lib.rt,core,std,disk map=/job/map/src/lib.rt,core,std,buffer,disk,draw,engine,layout,words \
-    translate=/job/translate/src/lib.rt,core,std,disk,scan \
-    listing=/job/listing/src/lib.rt,core,std,disk,scan,translate \
-    windows=/kit/windows/src/lib.rt,core,std lent=/job/lent/src/lib.rt,core,std,translate,windows \
-    shell=/job/shell/src/lib.rt,core,std,draw,engine,layout,lent \
-    diskmap=/job/diskmap/src/main.rt,core,std,disk,lent,listing,map,scan,shell,translate,windows
+  build x86_64-windows diskmap-rattle.exe animation,buffer,disk,draw,engine,layout,lent,listing,map,scan,shell,steps,translate,windows,words \
+    --dll "kernel32.dll:CreateFileW,GetFileInformationByHandleEx,GetLastError,CloseHandle" steps=/job/steps/src/lib.rt,core,std \
+    animation=/job/animation/src/lib.rt,core,std,steps buffer=/job/buffer/src/lib.rt,core,std,steps \
+    disk=/job/disk/src/lib.rt,core,std,steps layout=/job/layout/src/lib.rt,core,std,steps words=/job/words/src/lib.rt,core,std,buffer,steps \
+    draw=/job/draw/src/lib.rt,core,std,buffer,layout,words,steps engine=/job/engine/src/lib.rt,core,std,animation,buffer,draw,layout,steps \
+    scan=/job/scan/src/lib.rt,core,std,disk,steps map=/job/map/src/lib.rt,core,std,buffer,disk,draw,engine,layout,words,steps \
+    translate=/job/translate/src/lib.rt,core,std,disk,scan,steps \
+    listing=/job/listing/src/lib.rt,core,std,disk,scan,translate,steps \
+    windows=/kit/windows/src/lib.rt,core,std lent=/job/lent/src/lib.rt,core,std,translate,windows,steps \
+    shell=/job/shell/src/lib.rt,core,std,draw,engine,layout,lent,steps \
+    diskmap=/job/diskmap/src/main.rt,core,std,disk,lent,listing,map,scan,shell,translate,windows,steps
 elif [ "$program" = listing_probe ]; then
-  build x86_64-windows listing_probe.exe disk,listing,scan,translate,windows \
+  build x86_64-windows listing_probe.exe disk,listing,scan,steps,translate,windows \
     --dll "kernel32.dll:CreateFileW,GetFileInformationByHandleEx,GetLastError,CloseHandle" \
-    disk=/job/disk/src/lib.rt,core,std scan=/job/scan/src/lib.rt,core,std,disk translate=/job/translate/src/lib.rt,core,std,disk,scan \
-    listing=/job/listing/src/lib.rt,core,std,disk,scan,translate windows=/kit/windows/src/lib.rt,core,std \
-    listing_probe=/job/listing_probe/src/main.rt,core,std,disk,listing,scan,windows
+    steps=/job/steps/src/lib.rt,core,std disk=/job/disk/src/lib.rt,core,std,steps scan=/job/scan/src/lib.rt,core,std,disk,steps \
+    translate=/job/translate/src/lib.rt,core,std,disk,scan,steps \
+    listing=/job/listing/src/lib.rt,core,std,disk,scan,translate,steps windows=/kit/windows/src/lib.rt,core,std \
+    listing_probe=/job/listing_probe/src/main.rt,core,std,disk,listing,scan,windows,steps
 elif [ "$program" = compare ]; then
-  build x86_64-windows compare.exe driver,pictures,windows pictures=/job/pictures/src/lib.rt,core,std \
+  build x86_64-windows compare.exe driver,pictures,steps,windows steps=/job/steps/src/lib.rt,core,std \
+    pictures=/job/pictures/src/lib.rt,core,std,steps \
     windows=/kit/windows/src/lib.rt,core,std driver=/job/driver/src/lib.rt,core,std,pictures,windows \
     compare=/job/compare/src/main.rt,core,std,driver,pictures
 elif [ "$program" = bench ]; then
-  build x86_64-windows bench.exe driver,measure,pictures,windows pictures=/job/pictures/src/lib.rt,core,std \
+  build x86_64-windows bench.exe driver,measure,pictures,steps,windows steps=/job/steps/src/lib.rt,core,std \
+    pictures=/job/pictures/src/lib.rt,core,std,steps \
     windows=/kit/windows/src/lib.rt,core,std driver=/job/driver/src/lib.rt,core,std,pictures,windows \
     measure=/job/measure/src/lib.rt,core,std bench=/job/bench/src/main.rt,core,std,driver,measure
 else
