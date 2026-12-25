@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds a program with the unofficial Windows port of Rattle. Run it as root in WSL:
-#   wsl -d Ubuntu-24.04 -u root -- bash ../diskmap/rattle/build.sh diskmap|compare|bench|langbench [LEVEL]
+#   wsl -d Ubuntu-24.04 -u root -- bash ../diskmap/rattle/build.sh diskmap|listing_probe|compare|bench|langbench [LEVEL]
 # The port's compiler is built here from its sources by the official compiler. Nobody has reviewed all of those sources,
 # so it runs with no network, no Windows drives and no home folder. It sees a copy of the program's sources, and can
 # write only to its output folder. RATTLE_KIT names another kit.
@@ -20,9 +20,14 @@ for_target() { sed -i -e "1i #![targets(\"$1\")]" -e "/^#!\[targets/d" "$2"; }
 
 case $PROGRAM in
 diskmap)
-  cp -r "$PROJECT/rattle/diskmap" "$PROJECT"/rattle/{animation,buffer,disk,draw,engine,layout,lent,map,scan,shell,translate,words} "$WORK/job/"
+  cp -r "$PROJECT/rattle/diskmap" "$PROJECT"/rattle/{animation,buffer,disk,draw,engine,layout,lent,listing,map,scan,shell,translate,words} "$WORK/job/"
   for_target x86_64-windows "$WORK/job/diskmap/src/main.rt"
-  for crate in animation buffer disk draw engine layout map scan translate words; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
+  for crate in animation buffer disk draw engine layout listing map scan translate words; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
+  ;;
+listing_probe)
+  cp -r "$PROJECT"/rattle/{listing_probe,listing,disk,scan,translate} "$WORK/job/"
+  for_target x86_64-windows "$WORK/job/listing_probe/src/main.rt"
+  for crate in disk listing scan translate; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
   ;;
 compare)
   cp -r "$PROJECT"/rattle/{compare,driver,pictures} "$WORK/job/"
@@ -52,7 +57,7 @@ langbench)
     done
   done
   ;;
-*) echo "usage: build.sh diskmap|compare|bench|langbench [LEVEL]" >&2; exit 2 ;;
+*) echo "usage: build.sh diskmap|listing_probe|compare|bench|langbench [LEVEL]" >&2; exit 2 ;;
 esac
 
 cat > "$WORK/job/run.sh" <<'EOF'
@@ -68,14 +73,23 @@ build() {
 }
 
 if [ "$program" = diskmap ]; then
-  build x86_64-windows diskmap-rattle.exe animation,buffer,disk,draw,engine,layout,lent,map,scan,shell,translate,windows,words animation=/job/animation/src/lib.rt,core,std buffer=/job/buffer/src/lib.rt,core,std \
+  # `listing` declares these as `extern` functions, so the .exe imports them from this DLL.
+  build x86_64-windows diskmap-rattle.exe animation,buffer,disk,draw,engine,layout,lent,listing,map,scan,shell,translate,windows,words \
+    --dll "kernel32.dll:CreateFileW,GetFileInformationByHandleEx,GetLastError,CloseHandle" animation=/job/animation/src/lib.rt,core,std buffer=/job/buffer/src/lib.rt,core,std \
     disk=/job/disk/src/lib.rt,core,std layout=/job/layout/src/lib.rt,core,std words=/job/words/src/lib.rt,core,std,buffer \
     draw=/job/draw/src/lib.rt,core,std,buffer,layout,words engine=/job/engine/src/lib.rt,core,std,animation,buffer,draw,layout \
     scan=/job/scan/src/lib.rt,core,std,disk map=/job/map/src/lib.rt,core,std,buffer,disk,draw,engine,layout,words \
     translate=/job/translate/src/lib.rt,core,std,disk,scan \
+    listing=/job/listing/src/lib.rt,core,std,disk,scan,translate \
     windows=/kit/windows/src/lib.rt,core,std lent=/job/lent/src/lib.rt,core,std,translate,windows \
     shell=/job/shell/src/lib.rt,core,std,draw,engine,layout,lent \
-    diskmap=/job/diskmap/src/main.rt,core,std,disk,lent,map,scan,shell,translate,windows
+    diskmap=/job/diskmap/src/main.rt,core,std,disk,lent,listing,map,scan,shell,translate,windows
+elif [ "$program" = listing_probe ]; then
+  build x86_64-windows listing_probe.exe disk,listing,scan,translate,windows \
+    --dll "kernel32.dll:CreateFileW,GetFileInformationByHandleEx,GetLastError,CloseHandle" \
+    disk=/job/disk/src/lib.rt,core,std scan=/job/scan/src/lib.rt,core,std,disk translate=/job/translate/src/lib.rt,core,std,disk,scan \
+    listing=/job/listing/src/lib.rt,core,std,disk,scan,translate windows=/kit/windows/src/lib.rt,core,std \
+    listing_probe=/job/listing_probe/src/main.rt,core,std,disk,listing,scan,windows
 elif [ "$program" = compare ]; then
   build x86_64-windows compare.exe driver,pictures,windows pictures=/job/pictures/src/lib.rt,core,std \
     windows=/kit/windows/src/lib.rt,core,std driver=/job/driver/src/lib.rt,core,std,pictures,windows \
