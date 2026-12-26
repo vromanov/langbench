@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds a program with the unofficial Windows port of Rattle. Run it as root in WSL:
-#   wsl -d Ubuntu-24.04 -u root -- bash ../diskmap/rattle/build.sh diskmap|listing_probe|volume_probe|pipe_probe|store_probe|compare|bench|langbench [LEVEL]
+#   wsl -d Ubuntu-24.04 -u root -- bash ../diskmap/rattle/build.sh diskmap|gallery|listing_probe|volume_probe|pipe_probe|store_probe|compare|bench|langbench [LEVEL]
 # The port's compiler is built here from its sources by the official compiler. Nobody has reviewed all of those sources,
 # so it runs with no network, no Windows drives and no home folder. It sees a copy of the program's sources, and can
 # write only to its output folder. RATTLE_KIT names another kit.
@@ -25,6 +25,10 @@ CRATE=$PROGRAM
 if [ "$PROGRAM" = helper_test ]; then
   PROGRAM=diskmap ROOT=helper_test.rt NAME=helper_test.exe CRATE=helper_test
 fi
+# The gallery's program is a crate of its own name, beside the library `gallery`.
+if [ "$1" = gallery ]; then
+  CRATE=gallery_exe
+fi
 
 case $PROGRAM in
 diskmap)
@@ -32,6 +36,11 @@ diskmap)
   for_target x86_64-windows "$WORK/job/diskmap/src/main.rt"
   for_target x86_64-windows "$WORK/job/diskmap/src/helper_test.rt"
   for crate in animation buffer disk draw engine handover kept layout listing map ntfs pipe rights scan scene steps store switch translate volume window words; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
+  ;;
+gallery)
+  cp -r "$PROJECT"/rattle/{gallery_exe,gallery,animation,buffer,draw,engine,flow,layout,lent,scene,shell,steps,switch,translate,disk,scan,window,words} "$WORK/job/"
+  for_target x86_64-windows "$WORK/job/gallery_exe/src/main.rt"
+  for crate in gallery animation buffer disk draw engine flow layout scan scene steps switch translate window words; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
   ;;
 listing_probe)
   cp -r "$PROJECT"/rattle/{listing_probe,listing,disk,scan,steps,translate} "$WORK/job/"
@@ -82,7 +91,7 @@ langbench)
     done
   done
   ;;
-*) echo "usage: build.sh diskmap|helper_test|listing_probe|volume_probe|pipe_probe|store_probe|compare|bench|langbench [LEVEL]" >&2; exit 2 ;;
+*) echo "usage: build.sh diskmap|gallery|helper_test|listing_probe|volume_probe|pipe_probe|store_probe|compare|bench|langbench [LEVEL]" >&2; exit 2 ;;
 esac
 
 cat > "$WORK/job/run.sh" <<'EOF'
@@ -121,6 +130,19 @@ if [ "$program" = diskmap ]; then
     windows=/kit/windows/src/lib.rt,core,std lent=/job/lent/src/lib.rt,core,std,translate,windows,steps \
     shell=/job/shell/src/lib.rt,core,std,draw,engine,layout,lent,steps \
     "$top=/job/diskmap/src/$root,core,std,disk,draw,engine,handover,lent,listing,map,ntfs,pipe,rights,scan,shell,store,translate,volume,windows,steps"
+elif [ "$program" = gallery ]; then
+  build x86_64-windows gallery.exe animation,buffer,disk,draw,engine,flow,gallery,layout,lent,scan,scene,shell,steps,switch,translate,window,windows,words \
+    steps=/job/steps/src/lib.rt,core,std animation=/job/animation/src/lib.rt,core,std,steps buffer=/job/buffer/src/lib.rt,core,std,steps \
+    layout=/job/layout/src/lib.rt,core,std,steps words=/job/words/src/lib.rt,core,std,buffer,steps \
+    draw=/job/draw/src/lib.rt,core,std,buffer,layout,words,steps engine=/job/engine/src/lib.rt,core,std,animation,buffer,draw,layout,steps \
+    flow=/job/flow/src/lib.rt,core,std,layout,steps scene=/job/scene/src/lib.rt,core,std,steps window=/job/window/src/lib.rt,core,std,scene,steps \
+    switch=/job/switch/src/lib.rt,core,std,buffer,draw,layout,scene,window,steps \
+    gallery=/job/gallery/src/lib.rt,core,std,buffer,draw,engine,flow,layout,switch,steps \
+    disk=/job/disk/src/lib.rt,core,std,steps scan=/job/scan/src/lib.rt,core,std,disk,steps \
+    translate=/job/translate/src/lib.rt,core,std,disk,scan,steps \
+    windows=/kit/windows/src/lib.rt,core,std lent=/job/lent/src/lib.rt,core,std,translate,windows,steps \
+    shell=/job/shell/src/lib.rt,core,std,draw,engine,layout,lent,steps \
+    "$top=/job/gallery_exe/src/main.rt,core,std,draw,gallery,shell,windows,steps"
 elif [ "$program" = listing_probe ]; then
   build x86_64-windows listing_probe.exe disk,listing,scan,steps,translate,windows \
     --dll "kernel32.dll:CreateFileW,GetFileInformationByHandleEx,GetFinalPathNameByHandleW,GetVolumeInformationByHandleW,GetDriveTypeW,GetLastError,CloseHandle" \
