@@ -38,9 +38,9 @@ diskmap)
   for crate in animation buffer disk draw engine handover kept layout listing map ntfs pipe rights scan scene steps store switch translate volume window words; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
   ;;
 gallery)
-  cp -r "$PROJECT"/rattle/{gallery_exe,gallery,animation,buffer,draw,engine,flow,layout,lent,scene,shell,steps,switch,translate,disk,scan,window,words} "$WORK/job/"
+  cp -r "$PROJECT"/rattle/{gallery_exe,gallery,animation,buffer,button,draw,engine,flow,layout,lent,scene,shell,steps,switch,translate,disk,scan,window,words} "$WORK/job/"
   for_target x86_64-windows "$WORK/job/gallery_exe/src/main.rt"
-  for crate in gallery animation buffer disk draw engine flow layout scan scene steps switch translate window words; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
+  for crate in gallery animation buffer button disk draw engine flow layout scan scene steps switch translate window words; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
   ;;
 listing_probe)
   cp -r "$PROJECT"/rattle/{listing_probe,listing,disk,scan,steps,translate} "$WORK/job/"
@@ -137,13 +137,14 @@ if [ "$program" = diskmap ]; then
     shell=/job/shell/src/lib.rt,core,std,draw,engine,layout,lent,steps \
     "$top=/job/diskmap/src/$root,core,std,disk,draw,engine,handover,lent,listing,map,ntfs,pipe,rights,scan,shell,store,translate,volume,windows,steps"
 elif [ "$program" = gallery ]; then
-  build x86_64-windows gallery.exe animation,buffer,disk,draw,engine,flow,gallery,layout,lent,scan,scene,shell,steps,switch,translate,window,windows,words \
+  build x86_64-windows gallery.exe animation,buffer,button,disk,draw,engine,flow,gallery,layout,lent,scan,scene,shell,steps,switch,translate,window,windows,words \
     steps=/job/steps/src/lib.rt,core,std animation=/job/animation/src/lib.rt,core,std,steps buffer=/job/buffer/src/lib.rt,core,std,steps \
     layout=/job/layout/src/lib.rt,core,std,steps words=/job/words/src/lib.rt,core,std,buffer,steps \
     draw=/job/draw/src/lib.rt,core,std,buffer,layout,words,steps engine=/job/engine/src/lib.rt,core,std,animation,buffer,draw,layout,steps \
     flow=/job/flow/src/lib.rt,core,std,layout,steps scene=/job/scene/src/lib.rt,core,std,steps window=/job/window/src/lib.rt,core,std,scene,steps \
     switch=/job/switch/src/lib.rt,core,std,buffer,draw,layout,scene,window,steps \
-    gallery=/job/gallery/src/lib.rt,core,std,buffer,draw,engine,flow,layout,switch,steps \
+    button=/job/button/src/lib.rt,core,std,buffer,draw,layout,steps \
+    gallery=/job/gallery/src/lib.rt,core,std,buffer,button,draw,engine,flow,layout,switch,steps \
     disk=/job/disk/src/lib.rt,core,std,steps scan=/job/scan/src/lib.rt,core,std,disk,steps \
     translate=/job/translate/src/lib.rt,core,std,disk,scan,steps \
     windows=/kit/windows/src/lib.rt,core,std lent=/job/lent/src/lib.rt,core,std,translate,windows,steps \
