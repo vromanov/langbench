@@ -57,6 +57,11 @@ store_probe)
   for_target x86_64-windows "$WORK/job/store_probe/src/main.rt"
   for crate in disk handover history kept steps store; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
   ;;
+made_check)
+  cp -r "$PROJECT"/rattle/{made_check,made_disk,made,disk,listing,scan,steps,translate} "$WORK/job/"
+  for_target x86_64-windows "$WORK/job/made_check/src/main.rt"
+  for crate in disk listing made made_disk scan steps translate; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
+  ;;
 pipe_probe)
   cp -r "$PROJECT"/rattle/{pipe_probe,pipe,steps} "$WORK/job/"
   for_target x86_64-windows "$WORK/job/pipe_probe/src/main.rt"
@@ -97,7 +102,7 @@ langbench)
     done
   done
   ;;
-*) echo "usage: build.sh diskmap|gallery|helper_test|listing_probe|volume_probe|pipe_probe|store_probe|compare|bench|langbench [LEVEL]" >&2; exit 2 ;;
+*) echo "usage: build.sh diskmap|gallery|helper_test|made_check|listing_probe|volume_probe|pipe_probe|store_probe|compare|bench|langbench [LEVEL]" >&2; exit 2 ;;
 esac
 
 cat > "$WORK/job/run.sh" <<'EOF'
@@ -170,6 +175,15 @@ elif [ "$program" = store_probe ]; then
     handover=/job/handover/src/lib.rt,core,std,disk,steps kept=/job/kept/src/lib.rt,core,std,disk,handover,steps \
     history=/job/history/src/lib.rt,core,std,steps store=/job/store/src/lib.rt,core,std,disk,history,kept,steps \
     windows=/kit/windows/src/lib.rt,core,std store_probe=/job/store_probe/src/main.rt,core,std,disk,steps,store,windows
+elif [ "$program" = made_check ]; then
+  build x86_64-windows made_check.exe disk,listing,made,made_disk,scan,steps,translate,windows \
+    --dll "kernel32.dll:CreateFileW,GetFileInformationByHandleEx,GetFinalPathNameByHandleW,GetVolumeInformationByHandleW,GetDriveTypeW,GetLastError,CloseHandle" \
+    steps=/job/steps/src/lib.rt,core,std disk=/job/disk/src/lib.rt,core,std,steps scan=/job/scan/src/lib.rt,core,std,disk,steps \
+    translate=/job/translate/src/lib.rt,core,std,disk,scan,steps \
+    listing=/job/listing/src/lib.rt,core,std,disk,scan,translate,steps windows=/kit/windows/src/lib.rt,core,std \
+    made=/job/made/src/lib.rt,core,std,disk,steps \
+    made_disk=/job/made_disk/src/lib.rt,core,std,disk,listing,made,scan,steps,translate \
+    made_check=/job/made_check/src/main.rt,core,std,disk,made,made_disk,scan,steps
 elif [ "$program" = pipe_probe ]; then
   build x86_64-windows pipe_probe.exe steps,pipe,windows "${pipe_dll[@]}" \
     steps=/job/steps/src/lib.rt,core,std pipe=/job/pipe/src/lib.rt,core,std,steps windows=/kit/windows/src/lib.rt,core,std \
