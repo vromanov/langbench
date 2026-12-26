@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds a program with the unofficial Windows port of Rattle. Run it as root in WSL:
-#   wsl -d Ubuntu-24.04 -u root -- bash ../diskmap/rattle/build.sh diskmap|listing_probe|volume_probe|compare|bench|langbench [LEVEL]
+#   wsl -d Ubuntu-24.04 -u root -- bash ../diskmap/rattle/build.sh diskmap|listing_probe|volume_probe|pipe_probe|compare|bench|langbench [LEVEL]
 # The port's compiler is built here from its sources by the official compiler. Nobody has reviewed all of those sources,
 # so it runs with no network, no Windows drives and no home folder. It sees a copy of the program's sources, and can
 # write only to its output folder. RATTLE_KIT names another kit.
@@ -28,10 +28,10 @@ fi
 
 case $PROGRAM in
 diskmap)
-  cp -r "$PROJECT/rattle/diskmap" "$PROJECT"/rattle/{animation,buffer,disk,draw,engine,handover,layout,lent,listing,map,ntfs,rights,scan,scene,shell,steps,switch,translate,volume,window,words} "$WORK/job/"
+  cp -r "$PROJECT/rattle/diskmap" "$PROJECT"/rattle/{animation,buffer,disk,draw,engine,handover,layout,lent,listing,map,ntfs,pipe,rights,scan,scene,shell,steps,switch,translate,volume,window,words} "$WORK/job/"
   for_target x86_64-windows "$WORK/job/diskmap/src/main.rt"
   for_target x86_64-windows "$WORK/job/diskmap/src/helper_test.rt"
-  for crate in animation buffer disk draw engine handover layout listing map ntfs rights scan scene steps switch translate volume window words; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
+  for crate in animation buffer disk draw engine handover layout listing map ntfs pipe rights scan scene steps switch translate volume window words; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
   ;;
 listing_probe)
   cp -r "$PROJECT"/rattle/{listing_probe,listing,disk,scan,steps,translate} "$WORK/job/"
@@ -42,6 +42,11 @@ volume_probe)
   cp -r "$PROJECT"/rattle/{volume_probe,volume,steps} "$WORK/job/"
   for_target x86_64-windows "$WORK/job/volume_probe/src/main.rt"
   for crate in steps volume; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
+  ;;
+pipe_probe)
+  cp -r "$PROJECT"/rattle/{pipe_probe,pipe,steps} "$WORK/job/"
+  for_target x86_64-windows "$WORK/job/pipe_probe/src/main.rt"
+  for crate in pipe steps; do for_target x86_64-windows "$WORK/job/$crate/src/lib.rt"; done
   ;;
 compare)
   cp -r "$PROJECT"/rattle/{compare,driver,pictures,steps} "$WORK/job/"
@@ -72,12 +77,16 @@ langbench)
     done
   done
   ;;
-*) echo "usage: build.sh diskmap|helper_test|listing_probe|volume_probe|compare|bench|langbench [LEVEL]" >&2; exit 2 ;;
+*) echo "usage: build.sh diskmap|helper_test|listing_probe|volume_probe|pipe_probe|compare|bench|langbench [LEVEL]" >&2; exit 2 ;;
 esac
 
 cat > "$WORK/job/run.sh" <<'EOF'
 program=$1 level=$2 root=$3 name=$4 top=$5 crates=core,os,access,global,alloc,heap,std libraries=()
 for crate in ${crates//,/ }; do libraries+=("$crate=/kit/lib/$crate.rti"); done
+
+# What `pipe` declares as `extern` functions.
+pipe_dll=(--dll "kernel32.dll:CreateNamedPipeW,CreateEventW,CloseHandle,GetLastError,WaitForSingleObject,ConnectNamedPipe,ReadFile,GetOverlappedResult,CancelIoEx,GetNamedPipeClientProcessId,GetNamedPipeServerProcessId,OpenProcess,QueryFullProcessImageNameW,CreateFileW,WriteFile,GetProcessId,GetExitCodeProcess"
+  --dll bcrypt.dll:BCryptGenRandom --dll ole32.dll:CoInitializeEx --dll shell32.dll:ShellExecuteExW)
 
 # build TARGET OUTPUT CRATES CRATE...: CRATES are the names below the program that count as libraries.
 build() {
@@ -88,9 +97,9 @@ build() {
 }
 
 if [ "$program" = diskmap ]; then
-  # `listing` and `volume` declare these as `extern` functions, so the .exe imports them from this DLL.
-  build x86_64-windows "$name" animation,buffer,disk,draw,engine,handover,layout,lent,listing,map,ntfs,rights,scan,scene,shell,steps,switch,translate,volume,window,windows,words \
-    --dll "kernel32.dll:CreateFileW,GetFileInformationByHandleEx,GetLastError,CloseHandle,ReadFile,GetOverlappedResult,CreateEventW,GetVolumeInformationW" steps=/job/steps/src/lib.rt,core,std \
+  # `listing`, `volume` and `pipe` declare these as `extern` functions, so the .exe imports them from this DLL.
+  build x86_64-windows "$name" animation,buffer,disk,draw,engine,handover,layout,lent,listing,map,ntfs,pipe,rights,scan,scene,shell,steps,switch,translate,volume,window,windows,words \
+    --dll "kernel32.dll:CreateFileW,GetFileInformationByHandleEx,GetLastError,CloseHandle,ReadFile,GetOverlappedResult,CreateEventW,GetVolumeInformationW" "${pipe_dll[@]}" steps=/job/steps/src/lib.rt,core,std \
     animation=/job/animation/src/lib.rt,core,std,steps buffer=/job/buffer/src/lib.rt,core,std,steps \
     disk=/job/disk/src/lib.rt,core,std,steps layout=/job/layout/src/lib.rt,core,std,steps words=/job/words/src/lib.rt,core,std,buffer,steps \
     draw=/job/draw/src/lib.rt,core,std,buffer,layout,words,steps engine=/job/engine/src/lib.rt,core,std,animation,buffer,draw,layout,steps \
@@ -102,10 +111,10 @@ if [ "$program" = diskmap ]; then
     map=/job/map/src/lib.rt,core,std,buffer,disk,draw,engine,layout,rights,switch,words,steps \
     translate=/job/translate/src/lib.rt,core,std,disk,scan,steps \
     listing=/job/listing/src/lib.rt,core,std,disk,scan,translate,steps \
-    volume=/job/volume/src/lib.rt,core,std,steps \
+    volume=/job/volume/src/lib.rt,core,std,steps pipe=/job/pipe/src/lib.rt,core,std,steps \
     windows=/kit/windows/src/lib.rt,core,std lent=/job/lent/src/lib.rt,core,std,translate,windows,steps \
     shell=/job/shell/src/lib.rt,core,std,draw,engine,layout,lent,steps \
-    "$top=/job/diskmap/src/$root,core,std,disk,draw,engine,handover,lent,listing,map,ntfs,rights,scan,shell,translate,volume,windows,steps"
+    "$top=/job/diskmap/src/$root,core,std,disk,draw,engine,handover,lent,listing,map,ntfs,pipe,rights,scan,shell,translate,volume,windows,steps"
 elif [ "$program" = listing_probe ]; then
   build x86_64-windows listing_probe.exe disk,listing,scan,steps,translate,windows \
     --dll "kernel32.dll:CreateFileW,GetFileInformationByHandleEx,GetLastError,CloseHandle" \
@@ -118,6 +127,10 @@ elif [ "$program" = volume_probe ]; then
     --dll "kernel32.dll:CreateFileW,ReadFile,GetOverlappedResult,CreateEventW,CloseHandle,GetLastError,GetVolumeInformationW" \
     steps=/job/steps/src/lib.rt,core,std volume=/job/volume/src/lib.rt,core,std,steps windows=/kit/windows/src/lib.rt,core,std \
     volume_probe=/job/volume_probe/src/main.rt,core,std,steps,volume,windows
+elif [ "$program" = pipe_probe ]; then
+  build x86_64-windows pipe_probe.exe steps,pipe,windows "${pipe_dll[@]}" \
+    steps=/job/steps/src/lib.rt,core,std pipe=/job/pipe/src/lib.rt,core,std,steps windows=/kit/windows/src/lib.rt,core,std \
+    pipe_probe=/job/pipe_probe/src/main.rt,core,std,steps,pipe,windows
 elif [ "$program" = compare ]; then
   build x86_64-windows compare.exe driver,pictures,steps,windows steps=/job/steps/src/lib.rt,core,std \
     pictures=/job/pictures/src/lib.rt,core,std,steps \
