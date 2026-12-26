@@ -3,7 +3,7 @@
 #   CARGO="cargo +TOOLCHAIN" bash langbench/build_linux.sh
 set -euo pipefail
 PROJECT=$(cd "$(dirname "$0")/.." && pwd)
-export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$HOME/.cache/diskmap-target} RUSTFLAGS="-C target-cpu=x86-64-v3"
+export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$PROJECT/target} RUSTFLAGS="-C target-cpu=x86-64-v3"
 mkdir -p "$PROJECT/out/langbench"
 build() {
   ${CARGO:-cargo} build --quiet --locked --profile "$1" -p langbench --manifest-path "$PROJECT/Cargo.toml" "${@:3}"
