@@ -104,7 +104,7 @@ build() {
 if [ "$program" = diskmap ]; then
   # `listing`, `volume` and `pipe` declare these as `extern` functions, so the .exe imports them from this DLL.
   build x86_64-windows "$name" animation,buffer,disk,draw,engine,handover,kept,layout,lent,listing,map,ntfs,pipe,rights,scan,scene,shell,steps,store,switch,translate,volume,window,windows,words \
-    --dll "kernel32.dll:CreateFileW,GetFileInformationByHandleEx,GetLastError,CloseHandle,ReadFile,GetOverlappedResult,CreateEventW,GetVolumeInformationW" "${pipe_dll[@]}" steps=/job/steps/src/lib.rt,core,std \
+    --dll "kernel32.dll:CreateFileW,GetFileInformationByHandleEx,GetFinalPathNameByHandleW,GetVolumeInformationByHandleW,GetDriveTypeW,GetLastError,CloseHandle,ReadFile,GetOverlappedResult,CreateEventW,GetVolumeInformationW" "${pipe_dll[@]}" steps=/job/steps/src/lib.rt,core,std \
     animation=/job/animation/src/lib.rt,core,std,steps buffer=/job/buffer/src/lib.rt,core,std,steps \
     disk=/job/disk/src/lib.rt,core,std,steps layout=/job/layout/src/lib.rt,core,std,steps words=/job/words/src/lib.rt,core,std,buffer,steps \
     draw=/job/draw/src/lib.rt,core,std,buffer,layout,words,steps engine=/job/engine/src/lib.rt,core,std,animation,buffer,draw,layout,steps \
@@ -123,7 +123,7 @@ if [ "$program" = diskmap ]; then
     "$top=/job/diskmap/src/$root,core,std,disk,draw,engine,handover,lent,listing,map,ntfs,pipe,rights,scan,shell,store,translate,volume,windows,steps"
 elif [ "$program" = listing_probe ]; then
   build x86_64-windows listing_probe.exe disk,listing,scan,steps,translate,windows \
-    --dll "kernel32.dll:CreateFileW,GetFileInformationByHandleEx,GetLastError,CloseHandle" \
+    --dll "kernel32.dll:CreateFileW,GetFileInformationByHandleEx,GetFinalPathNameByHandleW,GetVolumeInformationByHandleW,GetDriveTypeW,GetLastError,CloseHandle" \
     steps=/job/steps/src/lib.rt,core,std disk=/job/disk/src/lib.rt,core,std,steps scan=/job/scan/src/lib.rt,core,std,disk,steps \
     translate=/job/translate/src/lib.rt,core,std,disk,scan,steps \
     listing=/job/listing/src/lib.rt,core,std,disk,scan,translate,steps windows=/kit/windows/src/lib.rt,core,std \
