@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds a program with the unofficial Windows port of Rattle. Run it as root in WSL:
-#   wsl -d Ubuntu-24.04 -u root -- bash ../diskmap/rattle/build.sh diskmap|gallery|listing_probe|volume_probe|pipe_probe|store_probe|compare|bench|langbench [LEVEL]
+#   wsl -d Ubuntu-24.04 -u root -- bash ../diskmap/rattle/build.sh diskmap|gallery|listing_probe|volume_probe|pipe_probe|store_probe|compare|hands|bench|langbench [LEVEL]
 # The port's compiler is built here from its sources by the official compiler. Nobody has reviewed all of those sources,
 # so it runs with no network, no Windows drives and no home folder. It sees a copy of the program's sources, and can
 # write only to its output folder. RATTLE_KIT names another kit.
@@ -65,6 +65,12 @@ pipe_probe)
 compare)
   cp -r "$PROJECT"/rattle/{compare,driver,pictures,steps} "$WORK/job/"
   for_target x86_64-windows "$WORK/job/compare/src/main.rt"
+  for_target x86_64-windows "$WORK/job/pictures/src/lib.rt"
+  for_target x86_64-windows "$WORK/job/steps/src/lib.rt"
+  ;;
+hands)
+  cp -r "$PROJECT"/rattle/{hands,driver,pictures,steps} "$WORK/job/"
+  for_target x86_64-windows "$WORK/job/hands/src/main.rt"
   for_target x86_64-windows "$WORK/job/pictures/src/lib.rt"
   for_target x86_64-windows "$WORK/job/steps/src/lib.rt"
   ;;
@@ -170,6 +176,11 @@ elif [ "$program" = compare ]; then
     pictures=/job/pictures/src/lib.rt,core,std,steps \
     windows=/kit/windows/src/lib.rt,core,std driver=/job/driver/src/lib.rt,core,std,pictures,windows \
     compare=/job/compare/src/main.rt,core,std,driver,pictures
+elif [ "$program" = hands ]; then
+  build x86_64-windows hands.exe driver,pictures,steps,windows steps=/job/steps/src/lib.rt,core,std \
+    pictures=/job/pictures/src/lib.rt,core,std,steps \
+    windows=/kit/windows/src/lib.rt,core,std driver=/job/driver/src/lib.rt,core,std,pictures,windows \
+    hands=/job/hands/src/main.rt,core,std,driver,pictures
 elif [ "$program" = bench ]; then
   build x86_64-windows bench.exe driver,measure,pictures,steps,windows steps=/job/steps/src/lib.rt,core,std \
     pictures=/job/pictures/src/lib.rt,core,std,steps \
