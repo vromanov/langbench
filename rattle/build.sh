@@ -129,7 +129,7 @@ if [ "$program" = diskmap ]; then
     scene=/job/scene/src/lib.rt,core,std,steps window=/job/window/src/lib.rt,core,std,scene,steps \
     switch=/job/switch/src/lib.rt,core,std,buffer,draw,layout,scene,window,steps \
     scan=/job/scan/src/lib.rt,core,std,disk,steps \
-    map=/job/map/src/lib.rt,core,std,buffer,disk,draw,engine,layout,rights,switch,words,steps \
+    map=/job/map/src/lib.rt,core,std,buffer,disk,draw,engine,kept,layout,rights,switch,words,steps \
     translate=/job/translate/src/lib.rt,core,std,disk,scan,steps \
     listing=/job/listing/src/lib.rt,core,std,disk,scan,translate,steps \
     volume=/job/volume/src/lib.rt,core,std,steps pipe=/job/pipe/src/lib.rt,core,std,steps \
