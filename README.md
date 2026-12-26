@@ -14,6 +14,9 @@ work_us 362303
 
 `check` depends on the result, so both languages have to print the same. `work_us` is the time of the work alone.
 
+Linux programs built by Coil have other inlining than those of the old `rattle/build.sh`, cause unknown, so timings of
+the two builds must not be mixed.
+
 Seven tasks need no files and no window: `hash`, `collatz`, `sort`, `table`, `trees`, `matrix` and `locks`. Their algorithms
 are in `langbench/kernels/src/lib.rs`, which both languages build. Only `locks` uses the standard library.
 
