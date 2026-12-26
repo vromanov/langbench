@@ -90,7 +90,7 @@ You need:
 - Git,
 - Rust with the MSVC toolchain and the Visual Studio build tools (tried with Rust 1.96),
 - `coil` with its toolchain, from [rattle-coil](https://github.com/vromanov/rattle-coil), for the Rattle versions,
-- about 100 MB of disk. Each build takes seconds.
+- about 250 MB of disk. Each build takes seconds.
 
 **`coil` has no release yet**, and building it takes a copy of `coil.exe`, so today only people who have one can
 build the Rattle versions. The Rust versions need only Rust. There is no release of this repository: it is source
