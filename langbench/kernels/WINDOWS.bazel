@@ -1,0 +1,2 @@
+# What `coil exe` reads: the work that is timed. With `--plain` its marked lines count, and it is plain Rattle.
+rattle_library(name = "kernels", root = "src/lib.rs", deps = ["@rattle//library/std"])
