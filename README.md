@@ -93,15 +93,14 @@ You need:
 - about 250 MB of disk. Each build takes seconds.
 
 **`coil` has no release yet**, and building it takes a copy of `coil.exe`, so today only people who have one can
-build the Rattle versions. The Rust versions need only Rust. There is no release of this repository: it is source
-only.
+build the Rattle versions. The Rust versions need only Rust: without `coil`, leave out its two lines below and make
+the folder `out\langbench` yourself. There is no release of this repository: it is source only.
 
 In PowerShell:
 
 ```
 git clone https://github.com/vromanov/langbench
 cd langbench
-mkdir out\langbench
 coil exe langbench out/langbench/rattle-checked.exe
 coil exe langbench out/langbench/rattle-unchecked.exe --plain
 cargo build --profile usual -p langbench
