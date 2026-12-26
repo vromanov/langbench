@@ -129,13 +129,13 @@ if [ "$program" = diskmap ]; then
     scene=/job/scene/src/lib.rt,core,std,steps window=/job/window/src/lib.rt,core,std,scene,steps \
     switch=/job/switch/src/lib.rt,core,std,buffer,draw,layout,scene,window,steps \
     scan=/job/scan/src/lib.rt,core,std,disk,steps \
-    map=/job/map/src/lib.rt,core,std,buffer,disk,draw,engine,kept,layout,rights,switch,words,steps \
+    map=/job/map/src/lib.rt,core,std,buffer,disk,draw,engine,layout,rights,switch,words,steps \
     translate=/job/translate/src/lib.rt,core,std,disk,scan,steps \
     listing=/job/listing/src/lib.rt,core,std,disk,scan,translate,steps \
     volume=/job/volume/src/lib.rt,core,std,steps pipe=/job/pipe/src/lib.rt,core,std,steps \
     windows=/kit/windows/src/lib.rt,core,std lent=/job/lent/src/lib.rt,core,std,translate,windows,steps \
     shell=/job/shell/src/lib.rt,core,std,draw,engine,layout,lent,steps \
-    "$top=/job/diskmap/src/$root,core,std,disk,draw,engine,handover,lent,listing,map,ntfs,pipe,rights,scan,shell,store,translate,volume,windows,steps"
+    "$top=/job/diskmap/src/$root,core,std,disk,draw,engine,handover,kept,lent,listing,map,ntfs,pipe,rights,scan,shell,store,translate,volume,windows,steps"
 elif [ "$program" = gallery ]; then
   build x86_64-windows gallery.exe animation,buffer,button,disk,draw,engine,flow,gallery,layout,list,listbox,lent,scan,scene,shell,steps,switch,translate,window,windows,words \
     steps=/job/steps/src/lib.rt,core,std animation=/job/animation/src/lib.rt,core,std,steps buffer=/job/buffer/src/lib.rt,core,std,steps \
