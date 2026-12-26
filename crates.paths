@@ -1,0 +1,2 @@
+# Where `coil exe` looks for `//crates/kernels`, which lies below the program's folder.
+langbench

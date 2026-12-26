@@ -1,0 +1,2 @@
+# What `coil exe` reads: the program has no proofs. Its root is Rust, Rattle's Rust dialect.
+rattle_binary(name = "langbench", root = "src/main.rs", deps = ["//crates/kernels", "@rattle//library/std"])

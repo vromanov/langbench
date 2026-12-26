@@ -37,11 +37,13 @@ It uses no other repository. The pictures of `diskmap` were compared with the Ru
 
 ## Commands
 
-`coil` does not build this repository, as its Rattle sources end in `.rs`.
+`coil exe` of the repository `coil` builds the Rattle side, on Windows. `kernels` is one file for Rust and for Rattle:
+`--plain` takes the mark `//@rattle ` off its lines and reads it as plain Rattle.
 
 | Build | Command, from the folder of this repository |
 |---|---|
-| Rattle, for Windows and Linux | in WSL as root: `bash rattle/build.sh`. It is the one build that still needs WSL |
+| Rattle, the Rust dialect | `coil exe langbench out/langbench/rattle-checked.exe`, for Linux `.../rattle-checked --target x86_64-linux` |
+| Rattle, plain | the same with `rattle-unchecked` and `--plain` |
 | Rust, for Windows | `cargo build --profile usual -p langbench`, the same with `--features mimalloc`, and `cargo build --release -p langbench` |
 | Rust, for Linux | `bash langbench/build_linux.sh` |
 | The disk map in Rust | `cargo build --release`, then `target\release\diskmap.exe FOLDER` |
