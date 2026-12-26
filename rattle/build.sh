@@ -1,8 +1,8 @@
 #!/bin/bash
 # Builds the Rattle side of `langbench`, for Windows and for Linux, with the unofficial Windows port of Rattle.
 # `coil exe` builds every other program on Windows. It can't build this one, whose sources end in .rs.
-# Run it as root in WSL:
-#   wsl -d Ubuntu-24.04 -u root -- bash ../diskmap/rattle/build.sh [LEVEL]
+# Run it as root in WSL, from the folder of the repository:
+#   wsl -d Ubuntu-24.04 -u root -- bash rattle/build.sh [LEVEL]
 # The port's compiler is built here from its sources by the official compiler. Nobody has reviewed all of those sources,
 # so it runs with no network, no Windows drives and no home folder. It sees a copy of the sources, and can write only to
 # its output folder. RATTLE_KIT names another kit, OUT another output folder.
