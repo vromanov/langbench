@@ -120,11 +120,11 @@ You need:
 - Windows 11, 64-bit, and a processor with AVX2,
 - Git,
 - Rust with the MSVC toolchain and the Visual Studio build tools (tried with Rust 1.96),
-- `coil` with its toolchain, from [rattle-coil](https://github.com/vromanov/rattle-coil), for the Rattle versions,
+- `coil` with its toolchain, from [its releases](https://github.com/vromanov/rattle-coil/releases), for the Rattle
+  versions: [rattle-coil](https://github.com/vromanov/rattle-coil#get-started) says how to set it up,
 - about 250 MB of disk. Each build takes seconds.
 
-**`coil` has no release yet**, and building it takes a copy of `coil.exe`, so today only people who have one can
-build the Rattle versions. The Rust versions need only Rust: without `coil`, leave out its two lines below and make
+The Rust versions need only Rust: without `coil`, leave out its two lines below and make
 the folder `out\langbench` yourself. There is no release of this repository: it is source only.
 
 In PowerShell:
