@@ -1,0 +1,109 @@
+namespace langbench
+
+const THREADS: u64 = 16
+const STEPS: u64 = 400_000
+
+priv struct Answer { check: u64, work_ns: u64 }
+
+priv fn run_hash() -> Answer {
+    let numbers = Numbers.start()
+    let words = Vec.with_capacity<u64>(4 << 20)
+    for _ in 0..4u64 << 20 { words.push(numbers.next()) }
+    let start = std.perf.now_ns()
+    let check: u64 = 0
+    for _ in 0..8 { check = check ^ hash(words).rotate_left(check % 64) }
+    Answer { check, work_ns: std.perf.now_ns() - start }
+}
+
+priv fn run_collatz() -> Answer {
+    let start = std.perf.now_ns()
+    let check = collatz(2_000_000u64.black_box())
+    Answer { check, work_ns: std.perf.now_ns() - start }
+}
+
+priv fn run_sort() -> Answer {
+    let numbers = Numbers.start()
+    let items = Vec.with_capacity<u32>(10_000_000)
+    for _ in 0..10_000_000 { items.push((numbers.next() >> 32).to_u32()) }
+    let start = std.perf.now_ns()
+    sort(mut items)
+    let work_ns = std.perf.now_ns() - start
+    for i in 1..items.len() { assert items[i - 1] <= items[i] }
+    let check: u64 = 0
+    let i: u64 = 0
+    while i < items.len() {
+        check = check.wrapping_mul(31).wrapping_add(items[i].to_u64())
+        i += 9973
+    }
+    Answer { check, work_ns }
+}
+
+priv fn run_table() -> Answer {
+    let numbers = Numbers.start()
+    let keys = Vec.with_capacity<u64>(5_000_000)
+    for _ in 0..5_000_000 { keys.push(numbers.next()) }
+    let start = std.perf.now_ns()
+    let check = table(keys, 23)
+    Answer { check, work_ns: std.perf.now_ns() - start }
+}
+
+priv fn run_trees() -> Answer {
+    let start = std.perf.now_ns()
+    let check = trees(20u32.black_box(), 6)
+    Answer { check, work_ns: std.perf.now_ns() - start }
+}
+
+priv fn run_matrix(size: u64) -> Answer {
+    let numbers = Numbers.start()
+    let a = Vec.with_capacity<f64>(size * size)
+    for _ in 0..size * size { a.push((numbers.next() % 100).to_f64()) }
+    let b = Vec.with_capacity<f64>(size * size)
+    for _ in 0..size * size { b.push((numbers.next() % 100).to_f64()) }
+    let start = std.perf.now_ns()
+    let product = multiply(a, b, size)
+    let check: u64 = 0
+    for value in product { check = check.wrapping_mul(31).wrapping_add(value.to_u64()) }
+    Answer { check, work_ns: std.perf.now_ns() - start }
+}
+
+/// Threads that wait for each other. This one tests the standard library and the system, too.
+priv fn run_locks() -> Answer needs { std.sys.Threads } {
+    let start = std.perf.now_ns()
+    let counter = std.sync.Shared.new_mutex(0u64)
+    let workers = Vec.new_linear<std.sys.Thread<()>>()
+    for _ in 0..THREADS {
+        let started = std.sys.Thread.spawn(counter.share()) { move mine =>
+            for _ in 0..STEPS { mine.with_mutex { mut n => n += 1 } }
+            std.sync.Shared.release_mutex(move mine)
+        }
+        match move started {
+            .Ok(thread) => workers.push_linear(move thread)
+            .Err(refused) => std.sync.Shared.release_mutex(move refused.arg)
+        }
+    }
+    workers.drain_with { move thread => std.sys.Thread.join(move thread) }
+    let check = counter.with_mutex { mut n => n }
+    std.sync.Shared.release_mutex(move counter)
+    Answer { check, work_ns: std.perf.now_ns() - start }
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Threads } fails { std.sys.IoError } {
+    let args = std.os.args()
+    let task = if args.len() > 0 { args[0] } else { "" }
+    let size: u64 = if args.len() > 1 { std.num.parse_u64(args[1]) ?? 768 } else { 768 }
+    let answer = match task {
+        "hash" => run_hash()
+        "collatz" => run_collatz()
+        "sort" => run_sort()
+        "table" => run_table()
+        "trees" => run_trees()
+        "matrix" => run_matrix(size)
+        "locks" => run_locks()
+        _ => {
+            std.sys.Stdio.write_out("usage: langbench hash|collatz|sort|table|trees|matrix|locks\n")?
+            return 1
+        }
+    }
+    std.sys.Stdio.write_out("check ${answer.check}\nwork_us ${answer.work_ns / 1000}\n")?
+    0
+}

@@ -1,0 +1,198 @@
+namespace langbench
+
+const MIX: u64 = 0x9e37_79b9_7f4a_7c15
+
+/// Numbers that look random and are the same in each run.
+pub struct Numbers {
+    state: u64
+}
+
+pub fn Numbers.start() -> Numbers { Numbers { state: 88172645463325252 } }
+
+pub fn Numbers.next(mut n: Numbers) -> u64 {
+    let x = n.state
+    x = x ^ (x << 13)
+    x = x ^ (x >> 7)
+    x = x ^ (x << 17)
+    n.state = x
+    x
+}
+
+/// Integers and one long loop over memory.
+pub fn hash(words: [u64]) -> u64 {
+    let hash: u64 = MIX
+    let i: u64 = 0
+    while i < words.len() {
+        hash = (hash ^ words[i]).wrapping_mul(MIX).rotate_left(29)
+        i += 1
+    }
+    hash
+}
+
+/// Additions, multiplications and branches with no memory: the steps from each number down to 1.
+pub fn collatz(limit: u64) -> u64 {
+    let total: u64 = 0
+    let start: u64 = 1
+    while start < limit {
+        let n = start
+        while n != 1 {
+            n = if n % 2 == 0 { n / 2 } else { 3 * n + 1 }
+            total += 1
+        }
+        start += 1
+    }
+    total
+}
+
+/// Quicksort, with insertion sort for short ranges.
+pub fn sort(mut items: [u32]) {
+    if items.len() > 1 {
+        let last = items.len() - 1
+        sort_range(mut items, 0, last)
+    }
+}
+
+priv fn swap(mut items: [u32], i: u64, j: u64) {
+    let kept = items[i]
+    items[i] = items[j]
+    items[j] = kept
+}
+
+priv fn sort_range(mut items: [u32], first: u64, last: u64) {
+    let low = first
+    let high = last
+    while high - low > 16 {
+        let middle = low + (high - low) / 2
+        if items[middle] < items[low] { swap(mut items, middle, low) }
+        if items[high] < items[low] { swap(mut items, high, low) }
+        if items[high] < items[middle] { swap(mut items, high, middle) }
+        let pivot = items[middle]
+        let i = low
+        let j = high
+        while true {
+            while items[i] < pivot { i += 1 }
+            while pivot < items[j] { j -= 1 }
+            if i >= j { break }
+            swap(mut items, i, j)
+            i += 1
+            j -= 1
+        }
+        // The shorter side goes to a call, so the calls are never deep.
+        if j - low < high - j {
+            sort_range(mut items, low, j)
+            low = j + 1
+        } else {
+            sort_range(mut items, j + 1, high)
+            high = j
+        }
+    }
+    let i = low + 1
+    while i <= high {
+        let item = items[i]
+        let j = i
+        while j > low && item < items[j - 1] {
+            items[j] = items[j - 1]
+            j -= 1
+        }
+        items[j] = item
+        i += 1
+    }
+}
+
+/// A hash table with open addressing. Zero marks an empty slot, so no key is zero.
+pub struct Table {
+    keys: Vec<u64>
+    values: Vec<u64>
+    shift: u32
+}
+
+priv fn Table.sized(bits: u32) -> Table {
+    let size = 1u64 << bits.to_u64()
+    Table { keys: Vec.filled(size, 0), values: Vec.filled(size, 0), shift: 64 - bits }
+}
+
+/// Where `key` is, or the empty slot where it belongs.
+priv fn Table.slot(t: Table, key: u64) -> u64 {
+    let slot = key.wrapping_mul(MIX) >> t.shift.to_u64()
+    while t.keys[slot] != 0 && t.keys[slot] != key {
+        slot += 1
+        if slot == t.keys.len() { slot = 0 }
+    }
+    slot
+}
+
+priv fn Table.add(mut t: Table, key: u64, value: u64) {
+    let slot = t.slot(key)
+    t.keys[slot] = key
+    t.values[slot] = t.values[slot].wrapping_add(value)
+}
+
+priv fn Table.value(t: Table, key: u64) -> u64 { t.values[t.slot(key)] }
+
+/// Memory at random places: adds the keys to a table, then looks up each, and as many that aren't there.
+pub fn table(keys: [u64], bits: u32) -> u64 {
+    let table = Table.sized(bits)
+    let i: u64 = 0
+    while i < keys.len() {
+        table.add(keys[i] | 1, i)
+        i += 1
+    }
+    let sum: u64 = 0
+    i = 0
+    while i < keys.len() {
+        sum = sum.wrapping_add(table.value(keys[i] | 1)).wrapping_add(table.value((keys[i] | 1) ^ 2))
+        i += 1
+    }
+    sum
+}
+
+pub struct Node {
+    left: Option<Box<Node>>
+    right: Option<Box<Node>>
+}
+
+priv fn grow(depth: u32) -> Option<Box<Node>> {
+    if depth == 0 { return .None }
+    .Some(Box.new(Node { left: grow(depth - 1), right: grow(depth - 1) }))
+}
+
+priv fn count(tree: Option<Box<Node>>) -> u64 {
+    match tree {
+        .Some(node) => count(node.view().left) + count(node.view().right) + 1
+        .None => 0
+    }
+}
+
+/// Many small objects: builds a tree, counts its nodes and frees it, `rounds` times.
+pub fn trees(depth: u32, rounds: u32) -> u64 {
+    let total: u64 = 0
+    let round: u32 = 0
+    while round < rounds {
+        let tree = grow(depth)
+        total += count(tree)
+        round += 1
+    }
+    total
+}
+
+/// Floating point: the product of two square matrices of whole numbers, which is exact.
+pub fn multiply(a: [f64], b: [f64], size: u64) -> Vec<f64> {
+    let out: Vec<f64> = Vec.filled(size * size, 0.0)
+    let i: u64 = 0
+    while i < size {
+        let k: u64 = 0
+        while k < size {
+            let factor = a[i * size + k]
+            let row = b[k * size..k * size + size]
+            let to = out.slice_mut(i * size, i * size + size)
+            let j: u64 = 0
+            while j < size {
+                to[j] = to[j] + factor * row[j]
+                j += 1
+            }
+            k += 1
+        }
+        i += 1
+    }
+    out
+}

@@ -82,6 +82,37 @@ Compare two columns that differ in one thing:
 `trees` compares allocators more than languages. `locks` compares the lock of each standard library with the system.
 Why Rattle's is faster was not looked into.
 
+## The same tasks in Blood
+
+[Blood](https://blood-lang.org) is another young language with checks built in. The folder `blood/` has the seven tasks
+in it, written after `langbench/kernels/src/lib.rs` line by line. They print the same `check`.
+
+| Task | `blood-checked` | `blood-wrap` | `rust-usual` | `rust-mimalloc` | `rust-checked` | `rattle-checked` | `rattle-unchecked` |
+|---|---|---|---|---|---|---|---|
+| `hash` | 36 | 36 | 35 | 34 | 34 | 34 | 34 |
+| `collatz` | 368 | 190 | 191 | 192 | 380 | 333 | 195 |
+| `sort` | 689 | 697 | 656 | 672 | 669 | 675 | 664 |
+| `table` | 582 | 561 | 579 | 582 | 608 | 590 | 560 |
+| `trees` | 153 | 131 | 555 | 90 | 589 | 106 | 104 |
+| `matrix` | 43 | 43 | 38 | 37 | 38 | 37 | 38 |
+| `locks` | 410 | 408 | 394 | 383 | 406 | 129 | 124 |
+
+Milliseconds, the middle of 9 runs in turns with Blood 0.0.25 and LLVM 21.1.8, on the same computer, 60 to 100%
+busy. **A difference under 20% means nothing here either.** `blood-checked` is Blood as it comes: it checks indices
+and overflow, so compare it with `rust-checked` and `rattle-checked`. `blood-wrap` has `@overflow(wrap)` before each
+function in `kernels.blood`, so compare it with `rust-usual`. All of them use AVX2.
+
+To build it, take `blood-0.0.25-windows-x86_64.zip` from
+[its releases](https://github.com/anomalyco/blood/releases/tag/v0.0.25) and `clang.exe` with `lld-link.exe` from
+[LLVM](https://github.com/llvm/llvm-project/releases). With both `bin` folders in `PATH`:
+
+```
+cd blood
+blood build --release langbench.main -o ..\out\langbench\blood-checked.exe
+```
+
+Blood changes with each release and promises no compatibility before 1.0, so a newer one can refuse these files.
+
 ## Get started
 
 You need:
